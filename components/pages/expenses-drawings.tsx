@@ -717,6 +717,7 @@ function AddExpenseModal({
 
     onSubmit({
       date: formatShortDisplayDate(date),
+      spentAt: `${date}T12:00:00Z`,
       item: item.trim(),
       category: category.trim() || "General",
       type,

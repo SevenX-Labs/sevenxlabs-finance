@@ -18,6 +18,8 @@ export interface Invoice {
   id: string;
   invoiceNumber: string;
   date: string;
+  issuedAt?: string;
+  paidAt?: string | null;
   client: string;
   description: string;
   amount: number;
@@ -94,11 +96,18 @@ export type ExpenseTabId = "business" | "assets" | "personal";
 export interface ExpenseEntry {
   id: string;
   date: string;
+  spentAt?: string;
   item: string;
   category: string;
   type: ExpenseTabId;
   amount: number;
   notes: string;
+}
+
+export interface PeriodFilter {
+  mode: "all" | "year" | "month";
+  year?: number;
+  month?: number; // 0-indexed (0 = Jan, 11 = Dec)
 }
 
 export type PayableStatus = "Upcoming" | "Paid";

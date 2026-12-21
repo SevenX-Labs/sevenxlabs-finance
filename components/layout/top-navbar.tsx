@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  Calendar,
+  ChevronDown,
   Clock,
   DollarSign,
   LayoutGrid,
@@ -15,14 +17,21 @@ import {
   Users,
   X,
 } from "lucide-react";
-import type { Invoice, NavSectionId } from "@/types/finance";
-import { PERIOD_LABEL } from "@/data/mock-finance";
+import type { Invoice, NavSectionId, PeriodFilter } from "@/types/finance";
 import { formatINR } from "@/lib/format";
+
+interface AvailablePeriods {
+  years: number[];
+  months: { year: number; month: number; label: string }[];
+}
 
 interface TopNavbarProps {
   activeSection: NavSectionId;
   onSelectSection: (section: NavSectionId) => void;
   invoices?: Invoice[];
+  period?: PeriodFilter;
+  onChangePeriod?: (period: PeriodFilter) => void;
+  availablePeriods?: AvailablePeriods;
 }
 
 const NAV_ITEMS: {
@@ -73,12 +82,31 @@ export function TopNavbar({
   activeSection,
   onSelectSection,
   invoices = [],
+  period = { mode: "all" },
+  onChangePeriod,
+  availablePeriods = { years: [2026], months: [] },
 }: TopNavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [periodOpen, setPeriodOpen] = useState(false);
   const [query, setQuery] = useState("");
   const notifRef = useRef<HTMLDivElement>(null);
+  const periodRef = useRef<HTMLDivElement>(null);
+
+  const periodLabel =
+    period.mode === "all"
+      ? "All Time"
+      : period.mode === "year" && period.year
+        ? String(period.year)
+        : period.mode === "month" &&
+            period.year !== undefined &&
+            period.month !== undefined
+          ? new Date(Date.UTC(period.year, period.month, 1)).toLocaleDateString(
+              "en-US",
+              { month: "short", year: "numeric", timeZone: "UTC" }
+            )
+          : "All Time";
 
   const overdueInvoices = invoices.filter(
     (inv) => inv.status === "Unpaid" && inv.daysOutstanding >= 30
@@ -104,6 +132,9 @@ export function TopNavbar({
     const handleClickOutside = (e: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
+      }
+      if (periodRef.current && !periodRef.current.contains(e.target as Node)) {
+        setPeriodOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -192,9 +223,105 @@ export function TopNavbar({
 
           {/* Right Actions */}
           <div className="flex shrink-0 items-center gap-2.5">
-            <div className="hidden items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3.5 py-1.5 font-mono text-[12px] font-semibold tracking-[0.04em] text-zinc-700 shadow-xs sm:flex">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              {PERIOD_LABEL}
+            {/* Interactive Period Filter Dropdown */}
+            <div className="relative hidden sm:block" ref={periodRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setPeriodOpen((prev) => !prev);
+                  setNotifOpen(false);
+                  setSearchOpen(false);
+                }}
+                className="flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3.5 py-1.5 font-mono text-[12px] font-semibold tracking-[0.03em] text-zinc-800 shadow-xs transition-colors hover:border-zinc-300"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <span>{periodLabel}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+              </button>
+
+              {periodOpen && onChangePeriod && (
+                <div className="animate-scale-in absolute right-0 mt-2.5 w-60 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 shadow-[0_16px_48px_rgba(9,9,11,0.14)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangePeriod({ mode: "all" });
+                      setPeriodOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
+                      period.mode === "all"
+                        ? "bg-zinc-950 text-white"
+                        : "text-zinc-700 hover:bg-zinc-100"
+                    }`}
+                  >
+                    <span>All Time</span>
+                    <Calendar className="h-3.5 w-3.5 opacity-70" />
+                  </button>
+
+                  {availablePeriods.years.length > 0 && (
+                    <div className="mt-2 border-t border-zinc-100 pt-2">
+                      <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
+                        By Year
+                      </div>
+                      <div className="flex flex-wrap gap-1 px-1">
+                        {availablePeriods.years.map((year) => (
+                          <button
+                            key={year}
+                            type="button"
+                            onClick={() => {
+                              onChangePeriod({ mode: "year", year });
+                              setPeriodOpen(false);
+                            }}
+                            className={`rounded-lg px-3 py-1.5 font-mono text-[12px] font-semibold transition-colors ${
+                              period.mode === "year" && period.year === year
+                                ? "bg-zinc-950 text-white"
+                                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                            }`}
+                          >
+                            {year}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {availablePeriods.months.length > 0 && (
+                    <div className="mt-2 border-t border-zinc-100 pt-2">
+                      <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
+                        By Month
+                      </div>
+                      <div className="max-h-48 space-y-0.5 overflow-y-auto px-1">
+                        {availablePeriods.months.map((m) => {
+                          const active =
+                            period.mode === "month" &&
+                            period.year === m.year &&
+                            period.month === m.month;
+                          return (
+                            <button
+                              key={`${m.year}-${m.month}`}
+                              type="button"
+                              onClick={() => {
+                                onChangePeriod({
+                                  mode: "month",
+                                  year: m.year,
+                                  month: m.month,
+                                });
+                                setPeriodOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 font-mono text-[12px] font-medium transition-colors ${
+                                active
+                                  ? "bg-zinc-950 text-white"
+                                  : "text-zinc-700 hover:bg-zinc-100"
+                              }`}
+                            >
+                              <span>{m.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <button
@@ -341,7 +468,7 @@ export function TopNavbar({
                 Find an invoice or page...
               </button>
               <div className="rounded-xl bg-zinc-100 px-3.5 py-2.5 font-mono text-[12px] font-semibold text-zinc-700">
-                {PERIOD_LABEL}
+                {periodLabel}
               </div>
             </div>
           </div>

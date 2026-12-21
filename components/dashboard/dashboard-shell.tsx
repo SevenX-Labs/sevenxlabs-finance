@@ -1,26 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  CLIENT_CONCENTRATION,
-  EXPENSE_ENTRIES,
-  INITIAL_EXPENSE_CATEGORIES,
-  INITIAL_INVOICES,
-  MONTHLY_CASH_FLOW,
-} from "@/data/mock-finance";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   computeAgingBuckets,
-  computeKpis,
   computeMonthlyBurnRate,
-  computeOutflowSummary,
 } from "@/lib/calculations";
 import type {
-  CapexMode,
+  ClientShare,
   ExpenseCategory,
   ExpenseEntry,
   Invoice,
+  KpiMetrics,
+  MonthlyCashFlow,
   NavSectionId,
   NewEntryPayload,
+  OutflowSummary,
+  PeriodFilter,
 } from "@/types/finance";
 import { TopNavbar } from "@/components/layout/top-navbar";
 import { Header } from "@/components/layout/header";
@@ -39,116 +34,411 @@ import { ReceivablesAging } from "@/components/pages/receivables-aging";
 import { ClientsPage } from "@/components/pages/clients-page";
 import { PLReports } from "@/components/pages/pl-reports";
 
+const CLIENT_SHADES = ["#09090B", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"];
+const MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function matchesPeriod(isoDate: string | undefined, period: PeriodFilter): boolean {
+  if (period.mode === "all") return true;
+  if (!isoDate) return true;
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return true;
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth();
+  if (period.mode === "year") return y === period.year;
+  return y === period.year && m === period.month;
+}
+
 export function DashboardShell() {
   const [activeSection, setActiveSection] = useState<NavSectionId>("overview");
-  const capexMode: CapexMode = "include";
-  const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
-  const [expenses, setExpenses] = useState<ExpenseCategory[]>(
-    INITIAL_EXPENSE_CATEGORIES
-  );
-  const [expenseEntries, setExpenseEntries] =
-    useState<ExpenseEntry[]>(EXPENSE_ENTRIES);
+  const [period, setPeriod] = useState<PeriodFilter>({ mode: "all" });
+  const [allInvoices, setAllInvoices] = useState<Invoice[]>([]);
+  const [allExpenseEntries, setAllExpenseEntries] = useState<ExpenseEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const outflowSummary = useMemo(
-    () => computeOutflowSummary(expenses, capexMode),
-    [expenses, capexMode]
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    setTimeout(() => setToast(null), 2400);
+  }, []);
+
+  const loadData = useCallback(async () => {
+    try {
+      setError(null);
+      const [invRes, expRes] = await Promise.all([
+        fetch("/api/invoices", { cache: "no-store" }),
+        fetch("/api/expenses", { cache: "no-store" }),
+      ]);
+      if (!invRes.ok || !expRes.ok) {
+        throw new Error("Could not load data from Supabase.");
+      }
+      const [invData, expData] = await Promise.all([
+        invRes.json() as Promise<Invoice[]>,
+        expRes.json() as Promise<ExpenseEntry[]>,
+      ]);
+      setAllInvoices(invData);
+      setAllExpenseEntries(expData);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Database load error.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Build available years & months dynamically from live DB records
+  const availablePeriods = useMemo(() => {
+    const yearSet = new Set<number>();
+    const monthMap = new Map<string, { year: number; month: number; label: string }>();
+
+    const track = (iso: string | undefined | null) => {
+      if (!iso) return;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return;
+      const year = d.getUTCFullYear();
+      const month = d.getUTCMonth();
+      yearSet.add(year);
+      const key = `${year}-${String(month).padStart(2, "0")}`;
+      if (!monthMap.has(key)) {
+        monthMap.set(key, {
+          year,
+          month,
+          label: `${MONTH_SHORT[month]} ${year}`,
+        });
+      }
+    };
+
+    for (const inv of allInvoices) {
+      track(inv.issuedAt);
+      track(inv.paidAt);
+    }
+    for (const exp of allExpenseEntries) {
+      track(exp.spentAt);
+    }
+
+    const years = Array.from(yearSet).sort((a, b) => b - a);
+    const months = Array.from(monthMap.entries())
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([, val]) => val);
+
+    return { years, months };
+  }, [allInvoices, allExpenseEntries]);
+
+  // Period-filtered invoices (by issuedAt) & expenses (by spentAt)
+  const invoices = useMemo(
+    () => allInvoices.filter((inv) => matchesPeriod(inv.issuedAt, period)),
+    [allInvoices, period]
   );
 
-  const kpis = useMemo(
-    () => computeKpis(invoices, outflowSummary, capexMode),
-    [invoices, outflowSummary, capexMode]
+  const expenseEntries = useMemo(
+    () => allExpenseEntries.filter((exp) => matchesPeriod(exp.spentAt, period)),
+    [allExpenseEntries, period]
   );
 
-  const agingBuckets = useMemo(() => computeAgingBuckets(invoices), [invoices]);
+  // Cash received counted strictly by paidAt (solves Dec 2026 billed -> Jan 2027 paid!)
+  const cashReceivedInPeriod = useMemo(() => {
+    return allInvoices
+      .filter(
+        (inv) =>
+          inv.status === "Paid" &&
+          matchesPeriod(inv.paidAt ?? inv.issuedAt, period)
+      )
+      .reduce((sum, inv) => sum + inv.amount, 0);
+  }, [allInvoices, period]);
 
-  const burnMetrics = useMemo(
-    () => computeMonthlyBurnRate(expenseEntries, 6),
-    [expenseEntries]
-  );
+  // Live Expense Categories for Outflows Breakdown & P&L Report
+  const expenseCategories = useMemo<ExpenseCategory[]>(() => {
+    const map = new Map<
+      string,
+      { label: string; amount: number; type: "business" | "personal"; isCapex: boolean }
+    >();
 
-  const clientStats = useMemo(() => {
+    for (const exp of expenseEntries) {
+      const mappedType: "business" | "personal" =
+        exp.type === "personal" ? "personal" : "business";
+      const key = `${mappedType}:${exp.category}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.amount += exp.amount;
+        if (exp.type === "assets") existing.isCapex = true;
+      } else {
+        map.set(key, {
+          label: exp.category,
+          amount: exp.amount,
+          type: mappedType,
+          isCapex: exp.type === "assets",
+        });
+      }
+    }
+
+    return Array.from(map.entries())
+      .map(([id, val]) => ({
+        id,
+        label: val.label,
+        amount: val.amount,
+        type: val.type,
+        isCapex: val.isCapex,
+        color: val.type === "personal" ? "#E11D48" : "#09090B",
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [expenseEntries]);
+
+  const outflowSummary = useMemo<OutflowSummary>(() => {
+    const businessOps = expenseEntries
+      .filter((e) => e.type === "business" || e.type === "assets")
+      .reduce((sum, e) => sum + e.amount, 0);
+    const personalDraws = expenseEntries
+      .filter((e) => e.type === "personal")
+      .reduce((sum, e) => sum + e.amount, 0);
+    const totalOutflows = businessOps + personalDraws;
+    const businessSharePct =
+      totalOutflows > 0 ? (businessOps / totalOutflows) * 100 : 0;
+
+    return {
+      totalOutflows,
+      businessOps,
+      personalDraws,
+      businessSharePct,
+      categories: expenseCategories.slice(0, 6),
+    };
+  }, [expenseEntries, expenseCategories]);
+
+  // Active months count for averages & burn rate
+  const activeMonthCount = useMemo(() => {
+    if (period.mode === "month") return 1;
+    const set = new Set<string>();
+    for (const inv of invoices) {
+      if (inv.issuedAt) set.add(inv.issuedAt.slice(0, 7));
+    }
+    for (const exp of expenseEntries) {
+      if (exp.spentAt) set.add(exp.spentAt.slice(0, 7));
+    }
+    return Math.max(set.size, 1);
+  }, [invoices, expenseEntries, period.mode]);
+
+  const kpis = useMemo<KpiMetrics>(() => {
+    const totalInvoiced = invoices.reduce((sum, i) => sum + i.amount, 0);
+    const unpaidInvoices = invoices.filter((i) => i.status === "Unpaid");
+    const outstanding = unpaidInvoices.reduce((sum, i) => sum + i.amount, 0);
+    const overdueAmount = unpaidInvoices
+      .filter((i) => i.daysOutstanding >= 30)
+      .reduce((sum, i) => sum + i.amount, 0);
+
+    const operatingProfit = totalInvoiced - outflowSummary.businessOps;
+    const operatingMargin =
+      totalInvoiced > 0 ? (operatingProfit / totalInvoiced) * 100 : 0;
+    const collectionRate =
+      totalInvoiced > 0 ? (cashReceivedInPeriod / totalInvoiced) * 100 : 0;
+    const availableCash = cashReceivedInPeriod - outflowSummary.totalOutflows;
+
+    return {
+      totalInvoiced,
+      invoiceCount: invoices.length,
+      monthlyAverage: totalInvoiced / activeMonthCount,
+      cashReceived: cashReceivedInPeriod,
+      collectionRate,
+      operatingProfit,
+      operatingMargin,
+      outstanding,
+      unpaidCount: unpaidInvoices.length,
+      overdueAmount,
+      availableCash,
+    };
+  }, [invoices, outflowSummary, cashReceivedInPeriod, activeMonthCount]);
+
+  // Live Monthly Cash Flow chart series derived from DB records
+  const monthlyCashFlow = useMemo<MonthlyCashFlow[]>(() => {
+    const map = new Map<
+      string,
+      { label: string; received: number; bizExpense: number; ownerDraw: number }
+    >();
+
+    const ensure = (iso: string | undefined | null) => {
+      if (!iso) return null;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return null;
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth()).padStart(2, "0")}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          label: MONTH_SHORT[d.getUTCMonth()],
+          received: 0,
+          bizExpense: 0,
+          ownerDraw: 0,
+        });
+      }
+      return map.get(key)!;
+    };
+
+    for (const inv of allInvoices) {
+      if (inv.status === "Paid") {
+        const paidIso = inv.paidAt ?? inv.issuedAt;
+        if (matchesPeriod(paidIso, period)) {
+          const bucket = ensure(paidIso);
+          if (bucket) bucket.received += inv.amount;
+        }
+      }
+    }
+
+    for (const exp of expenseEntries) {
+      const bucket = ensure(exp.spentAt);
+      if (!bucket) continue;
+      if (exp.type === "personal") {
+        bucket.ownerDraw += exp.amount;
+      } else {
+        bucket.bizExpense += exp.amount;
+      }
+    }
+
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, val]) => ({
+        month: val.label,
+        received: val.received,
+        bizExpense: val.bizExpense,
+        ownerDraw: val.ownerDraw,
+        netProfit: val.received - val.bizExpense,
+      }));
+  }, [allInvoices, expenseEntries, period]);
+
+  // Live Client Concentration derived from DB records
+  const clientConcentration = useMemo<ClientShare[]>(() => {
     const totals = new Map<string, number>();
     let grandTotal = 0;
     for (const inv of invoices) {
       totals.set(inv.client, (totals.get(inv.client) ?? 0) + inv.amount);
       grandTotal += inv.amount;
     }
-    let topName = "";
-    let topAmount = 0;
-    for (const [name, amt] of totals.entries()) {
-      if (amt > topAmount) {
-        topName = name;
-        topAmount = amt;
-      }
-    }
-    return {
-      count: totals.size,
-      topName: topName.split(" ")[0] ?? "",
-      topSharePct: grandTotal > 0 ? (topAmount / grandTotal) * 100 : 0,
-    };
+
+    return Array.from(totals.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, revenue], i) => ({
+        id: name.toLowerCase().replace(/\s+/g, "-"),
+        name: name.replace(/\s+Enterprises$/i, ""),
+        percentage: grandTotal > 0 ? (revenue / grandTotal) * 100 : 0,
+        revenue,
+        color: CLIENT_SHADES[i % CLIENT_SHADES.length],
+      }));
   }, [invoices]);
 
-  const handleMarkPaid = (invoiceId: string) => {
-    setInvoices((prev) =>
-      prev.map((inv) =>
-        inv.id === invoiceId
-          ? { ...inv, status: "Paid", daysOutstanding: 0 }
-          : inv
-      )
-    );
+  const agingBuckets = useMemo(() => computeAgingBuckets(invoices), [invoices]);
+
+  const burnMetrics = useMemo(
+    () => computeMonthlyBurnRate(expenseEntries, activeMonthCount),
+    [expenseEntries, activeMonthCount]
+  );
+
+  const clientStats = useMemo(() => {
+    const top = clientConcentration[0];
+    return {
+      count: clientConcentration.length,
+      topName: top ? top.name : "",
+      topSharePct: top ? top.percentage : 0,
+    };
+  }, [clientConcentration]);
+
+  // Live Mutations (Persisted to Supabase Postgres)
+  const handleMarkPaid = async (invoiceId: string) => {
+    try {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const res = await fetch(`/api/invoices/${invoiceId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Paid", paidAt: todayIso }),
+      });
+      if (!res.ok) throw new Error("Failed to mark invoice paid.");
+      const updated = (await res.json()) as Invoice;
+      setAllInvoices((prev) =>
+        prev.map((inv) => (inv.id === updated.id ? updated : inv))
+      );
+      showToast(`Marked ${updated.invoiceNumber} as Paid`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Update failed");
+    }
   };
 
-  const handleAddInvoice = (inv: Omit<Invoice, "id">) => {
-    const newInvoice: Invoice = {
-      ...inv,
-      id: `inv-${Date.now()}`,
-    };
-    setInvoices((prev) => [newInvoice, ...prev]);
+  const handleAddInvoice = async (inv: Omit<Invoice, "id">) => {
+    try {
+      const res = await fetch("/api/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoiceNumber: inv.invoiceNumber,
+          client: inv.client,
+          description: inv.description,
+          amount: inv.amount,
+          status: inv.status,
+          issuedAt: inv.issuedAt ?? new Date().toISOString().slice(0, 10),
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to save invoice.");
+      const created = (await res.json()) as Invoice;
+      setAllInvoices((prev) => [created, ...prev]);
+      showToast(`Saved ${created.invoiceNumber} to database`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Save failed");
+    }
   };
 
-  const handleAddExpenseEntry = (entry: Omit<ExpenseEntry, "id">) => {
-    const newEntry: ExpenseEntry = {
-      ...entry,
-      id: `exp-${Date.now()}`,
-    };
-    setExpenseEntries((prev) => [newEntry, ...prev]);
-
-    const mappedType: "business" | "personal" =
-      entry.type === "personal" ? "personal" : "business";
-    setExpenses((prev) => [
-      {
-        id: newEntry.id,
-        label: entry.item,
-        amount: entry.amount,
-        type: mappedType,
-        isCapex: entry.type === "assets",
-        color: "#09090B",
-      },
-      ...prev,
-    ]);
+  const handleAddExpenseEntry = async (entry: Omit<ExpenseEntry, "id">) => {
+    try {
+      const res = await fetch("/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item: entry.item,
+          category: entry.category,
+          type: entry.type,
+          amount: entry.amount,
+          notes: entry.notes,
+          spentAt: entry.spentAt ?? new Date().toISOString().slice(0, 10),
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to save expense.");
+      const created = (await res.json()) as ExpenseEntry;
+      setAllExpenseEntries((prev) => [created, ...prev]);
+      showToast(`Saved "${created.item}" to database`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Save failed");
+    }
   };
 
   const handleAddEntry = (payload: NewEntryPayload) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
     if (payload.kind === "invoice") {
-      const nextNum = String(invoices.length + 1).padStart(3, "0");
-      const newInvoice: Invoice = {
-        id: `inv-${Date.now()}`,
-        invoiceNumber: `SXL-INV-${nextNum}`,
-        date: "Dec 21",
+      handleAddInvoice({
+        invoiceNumber: "",
+        date: "",
+        issuedAt: todayIso,
         client: payload.clientOrCategory,
         description: payload.title,
         amount: payload.amount,
         status: payload.status ?? "Unpaid",
         daysOutstanding: payload.status === "Paid" ? 0 : 1,
-      };
-      setInvoices((prev) => [newInvoice, ...prev]);
+      });
     } else {
       const isPersonal = payload.expenseType === "personal";
       handleAddExpenseEntry({
-        date: "Dec 21",
+        date: "",
+        spentAt: todayIso,
         item: payload.clientOrCategory,
-        category: isPersonal ? "Owner Draw" : "Business",
+        category: isPersonal ? "Personal" : "Business",
         type: isPersonal ? "personal" : "business",
         amount: payload.amount,
         notes: payload.title,
@@ -157,6 +447,41 @@ export function DashboardShell() {
   };
 
   const renderContent = () => {
+    if (loading) {
+      return (
+        <div className="space-y-5">
+          <div className="h-14 w-64 animate-pulse rounded-2xl bg-zinc-200/70" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <div
+                key={n}
+                className="h-28 animate-pulse rounded-2xl border border-zinc-200/60 bg-white"
+              />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.58fr_1fr]">
+            <div className="h-80 animate-pulse rounded-2xl border border-zinc-200/60 bg-white" />
+            <div className="h-80 animate-pulse rounded-2xl border border-zinc-200/60 bg-white" />
+          </div>
+        </div>
+      );
+    }
+
+    if (error) {
+      return (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
+          <p className="text-[15px] font-semibold text-rose-800">{error}</p>
+          <button
+            type="button"
+            onClick={loadData}
+            className="mt-3 rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white"
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+
     switch (activeSection) {
       case "income":
         return (
@@ -186,7 +511,10 @@ export function DashboardShell() {
         );
       case "reports":
         return (
-          <PLReports invoices={invoices} expenseCategories={expenses} />
+          <PLReports
+            invoices={invoices}
+            expenseCategories={expenseCategories}
+          />
         );
       default:
         return (
@@ -206,7 +534,7 @@ export function DashboardShell() {
             />
 
             <section className="grid grid-cols-1 gap-5 lg:grid-cols-[1.58fr_1fr]">
-              <CashFlowChart data={MONTHLY_CASH_FLOW} />
+              <CashFlowChart data={monthlyCashFlow} />
               <OutflowsBreakdown summary={outflowSummary} />
             </section>
 
@@ -216,7 +544,7 @@ export function DashboardShell() {
                 monthlyBurnRate={burnMetrics.monthlyBurnRate}
                 outstandingReceivables={kpis.outstanding}
               />
-              <ClientConcentration clients={CLIENT_CONCENTRATION} />
+              <ClientConcentration clients={clientConcentration} />
               <ArAgingBuckets
                 buckets={agingBuckets}
                 onNavigate={setActiveSection}
@@ -234,7 +562,10 @@ export function DashboardShell() {
       <TopNavbar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
-        invoices={invoices}
+        invoices={allInvoices}
+        period={period}
+        onChangePeriod={setPeriod}
+        availablePeriods={availablePeriods}
       />
 
       <main className="flex-1 overflow-x-hidden px-4 py-7 sm:px-6 lg:px-8">
@@ -248,6 +579,12 @@ export function DashboardShell() {
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleAddEntry}
       />
+
+      {toast && (
+        <div className="animate-fade-in fixed right-5 bottom-5 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

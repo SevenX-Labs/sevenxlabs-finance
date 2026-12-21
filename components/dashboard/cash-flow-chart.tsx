@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import type { ChartViewMode, MonthlyCashFlow } from "@/types/finance";
-import { DATE_RANGE_LABEL } from "@/data/mock-finance";
 import { formatINR } from "@/lib/format";
 import { Card, CardHeader } from "@/components/ui/card";
 
@@ -37,12 +36,19 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
   );
   const totalNet = data.reduce((sum, d) => sum + d.netProfit, 0);
 
+  const rangeLabel =
+    data.length === 0
+      ? "No data for this period"
+      : data.length === 1
+        ? data[0].month
+        : `${data[0].month} — ${data[data.length - 1].month}`;
+
   return (
     <Card className="flex flex-col justify-between p-6">
       <div>
         <CardHeader
           title="Income vs. Expenses"
-          subtitle={`${DATE_RANGE_LABEL} · Hover any month to inspect details`}
+          subtitle={`${rangeLabel} · Hover any month to inspect details`}
           action={
             <div className="inline-flex items-center rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1">
               <button

@@ -1,0 +1,156 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+function formatShortDate(date: Date): string {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+function serializeInvoice(inv: {
+  id: string;
+  invoiceNumber: string;
+  issuedAt: Date;
+  paidAt: Date | null;
+  client: string;
+  description: string;
+  amount: number;
+  status: "Paid" | "Unpaid";
+}) {
+  const now = new Date();
+  const daysOutstanding =
+    inv.status === "Unpaid"
+      ? Math.max(
+          0,
+          Math.floor(
+            (now.getTime() - inv.issuedAt.getTime()) / (1000 * 60 * 60 * 24)
+          )
+        )
+      : 0;
+
+  return {
+    id: inv.id,
+    invoiceNumber: inv.invoiceNumber,
+    date: formatShortDate(inv.issuedAt),
+    issuedAt: inv.issuedAt.toISOString(),
+    paidAt: inv.paidAt ? inv.paidAt.toISOString() : null,
+    client: inv.client,
+    description: inv.description,
+    amount: inv.amount,
+    status: inv.status,
+    daysOutstanding,
+  };
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const statusParam = searchParams.get("status");
+    const yearParam = searchParams.get("year");
+    const monthParam = searchParams.get("month");
+
+    const where: {
+      status?: "Paid" | "Unpaid";
+      issuedAt?: { gte: Date; lt: Date };
+    } = {};
+
+    if (statusParam === "Paid" || statusParam === "Unpaid") {
+      where.status = statusParam;
+    }
+
+    if (yearParam) {
+      const year = Number(yearParam);
+      if (!Number.isNaN(year)) {
+        if (monthParam !== null) {
+          const month = Number(monthParam);
+          if (!Number.isNaN(month) && month >= 0 && month <= 11) {
+            where.issuedAt = {
+              gte: new Date(Date.UTC(year, month, 1)),
+              lt: new Date(Date.UTC(year, month + 1, 1)),
+            };
+          }
+        } else {
+          where.issuedAt = {
+            gte: new Date(Date.UTC(year, 0, 1)),
+            lt: new Date(Date.UTC(year + 1, 0, 1)),
+          };
+        }
+      }
+    }
+
+    const invoices = await prisma.invoice.findMany({
+      where,
+      orderBy: [{ issuedAt: "desc" }, { invoiceNumber: "desc" }],
+    });
+
+    return NextResponse.json(invoices.map(serializeInvoice));
+  } catch (error) {
+    console.error("GET /api/invoices failed:", error);
+    return NextResponse.json(
+      { error: "Failed to load invoices" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const client = String(body.client ?? "").trim();
+    const description = String(body.description ?? "").trim() || "Service";
+    const amount = Math.round(Number(body.amount));
+    const status = body.status === "Paid" ? "Paid" : "Unpaid";
+
+    if (!client || !amount || amount <= 0) {
+      return NextResponse.json(
+        { error: "Client name and a positive amount are required." },
+        { status: 400 }
+      );
+    }
+
+    const issuedAt = body.issuedAt
+      ? new Date(`${String(body.issuedAt).slice(0, 10)}T12:00:00Z`)
+      : new Date();
+    const paidAt =
+      status === "Paid"
+        ? body.paidAt
+          ? new Date(`${String(body.paidAt).slice(0, 10)}T12:00:00Z`)
+          : issuedAt
+        : null;
+
+    let invoiceNumber = String(body.invoiceNumber ?? "").trim();
+    if (!invoiceNumber) {
+      const latest = await prisma.invoice.findMany({
+        select: { invoiceNumber: true },
+      });
+      const maxNum = latest.reduce((max, row) => {
+        const match = row.invoiceNumber.match(/(\d+)$/);
+        const n = match ? parseInt(match[1], 10) : 0;
+        return Math.max(max, n);
+      }, 0);
+      invoiceNumber = `SXL-INV-${String(maxNum + 1).padStart(3, "0")}`;
+    }
+
+    const created = await prisma.invoice.create({
+      data: {
+        invoiceNumber,
+        issuedAt,
+        paidAt,
+        client,
+        description,
+        amount,
+        status,
+      },
+    });
+
+    return NextResponse.json(serializeInvoice(created), { status: 201 });
+  } catch (error) {
+    console.error("POST /api/invoices failed:", error);
+    return NextResponse.json(
+      { error: "Failed to create invoice" },
+      { status: 500 }
+    );
+  }
+}
