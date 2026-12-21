@@ -19,6 +19,7 @@ export async function PATCH(
 
     const data: {
       status?: "Paid" | "Unpaid";
+      dueAt?: Date | null;
       paidAt?: Date | null;
       client?: string;
       description?: string;
@@ -50,18 +51,24 @@ export async function PATCH(
     if (body.issuedAt) {
       data.issuedAt = new Date(`${String(body.issuedAt).slice(0, 10)}T12:00:00Z`);
     }
+    if (body.dueAt !== undefined) {
+      data.dueAt = body.dueAt
+        ? new Date(`${String(body.dueAt).slice(0, 10)}T12:00:00Z`)
+        : null;
+    }
 
     const updated = await prisma.invoice.update({
       where: { id },
       data,
     });
 
+    const referenceDate = updated.dueAt ?? updated.issuedAt;
     const daysOutstanding =
       updated.status === "Unpaid"
         ? Math.max(
             0,
             Math.floor(
-              (Date.now() - updated.issuedAt.getTime()) / (1000 * 60 * 60 * 24)
+              (Date.now() - referenceDate.getTime()) / (1000 * 60 * 60 * 24)
             )
           )
         : 0;
@@ -71,6 +78,7 @@ export async function PATCH(
       invoiceNumber: updated.invoiceNumber,
       date: formatShortDate(updated.issuedAt),
       issuedAt: updated.issuedAt.toISOString(),
+      dueAt: updated.dueAt ? updated.dueAt.toISOString() : null,
       paidAt: updated.paidAt ? updated.paidAt.toISOString() : null,
       client: updated.client,
       description: updated.description,

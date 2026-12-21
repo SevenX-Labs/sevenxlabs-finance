@@ -19,6 +19,7 @@ export interface Invoice {
   invoiceNumber: string;
   date: string;
   issuedAt?: string;
+  dueAt?: string | null;
   paidAt?: string | null;
   client: string;
   description: string;

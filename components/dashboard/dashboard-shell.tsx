@@ -100,8 +100,38 @@ export function DashboardShell() {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    Promise.all([
+      fetch("/api/invoices", { cache: "no-store" }),
+      fetch("/api/expenses", { cache: "no-store" }),
+    ])
+      .then(async ([invRes, expRes]) => {
+        if (!invRes.ok || !expRes.ok) {
+          throw new Error("Could not load data from Supabase.");
+        }
+        const [invData, expData] = await Promise.all([
+          invRes.json() as Promise<Invoice[]>,
+          expRes.json() as Promise<ExpenseEntry[]>,
+        ]);
+        if (active) {
+          setAllInvoices(invData);
+          setAllExpenseEntries(expData);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Database load error.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Build available years & months dynamically from live DB records
   const availablePeriods = useMemo(() => {
@@ -385,6 +415,8 @@ export function DashboardShell() {
           amount: inv.amount,
           status: inv.status,
           issuedAt: inv.issuedAt ?? new Date().toISOString().slice(0, 10),
+          dueAt: inv.dueAt ?? inv.issuedAt ?? new Date().toISOString().slice(0, 10),
+          paidAt: inv.paidAt ?? undefined,
         }),
       });
       if (!res.ok) throw new Error("Failed to save invoice.");

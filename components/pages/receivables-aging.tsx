@@ -18,19 +18,20 @@ interface ClientGroup {
   invoices: Invoice[];
 }
 
+function formatIsoDate(iso?: string | null, fallback = "—"): string {
+  if (!iso) return fallback;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return fallback;
+  return d.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 function formatFullDate(inv: Invoice): string {
-  if (inv.issuedAt) {
-    const d = new Date(inv.issuedAt);
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      });
-    }
-  }
-  return inv.date;
+  return formatIsoDate(inv.issuedAt, inv.date);
 }
 
 function getAgingBadge(days: number): {
@@ -234,11 +235,12 @@ export function ReceivablesAging({
 
             {/* Desktop Table */}
             <div className="mt-4 hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[760px] border-collapse text-left">
+              <table className="w-full min-w-[820px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-zinc-200/80 font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-500">
                     <th className="py-3 pr-4">INVOICE</th>
                     <th className="py-3 pr-4">INVOICE DATE</th>
+                    <th className="py-3 pr-4">PAYMENT DATE</th>
                     <th className="py-3 pr-4">WORK DONE</th>
                     <th className="py-3 pr-4 text-right">AMOUNT</th>
                     <th className="py-3 pr-4 text-center">STATUS</th>
@@ -257,8 +259,11 @@ export function ReceivablesAging({
                         <td className="py-3.5 pr-4 font-mono text-[12.5px] font-medium text-zinc-700">
                           {inv.invoiceNumber}
                         </td>
-                        <td className="py-3.5 pr-4 font-mono text-[12.5px] text-zinc-600">
-                          {formatFullDate(inv)}
+                        <td className="py-3.5 pr-4 font-mono text-[12px] text-zinc-500 whitespace-nowrap">
+                          {formatIsoDate(inv.issuedAt, inv.date)}
+                        </td>
+                        <td className="py-3.5 pr-4 font-mono text-[12px] font-medium text-zinc-700 whitespace-nowrap">
+                          {formatIsoDate(inv.dueAt ?? inv.issuedAt, inv.date)}
                         </td>
                         <td className="py-3.5 pr-4 text-zinc-700">
                           {inv.description}

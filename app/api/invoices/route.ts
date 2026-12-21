@@ -13,6 +13,7 @@ function serializeInvoice(inv: {
   id: string;
   invoiceNumber: string;
   issuedAt: Date;
+  dueAt: Date | null;
   paidAt: Date | null;
   client: string;
   description: string;
@@ -20,12 +21,13 @@ function serializeInvoice(inv: {
   status: "Paid" | "Unpaid";
 }) {
   const now = new Date();
+  const referenceDate = inv.dueAt ?? inv.issuedAt;
   const daysOutstanding =
     inv.status === "Unpaid"
       ? Math.max(
           0,
           Math.floor(
-            (now.getTime() - inv.issuedAt.getTime()) / (1000 * 60 * 60 * 24)
+            (now.getTime() - referenceDate.getTime()) / (1000 * 60 * 60 * 24)
           )
         )
       : 0;
@@ -35,6 +37,7 @@ function serializeInvoice(inv: {
     invoiceNumber: inv.invoiceNumber,
     date: formatShortDate(inv.issuedAt),
     issuedAt: inv.issuedAt.toISOString(),
+    dueAt: inv.dueAt ? inv.dueAt.toISOString() : null,
     paidAt: inv.paidAt ? inv.paidAt.toISOString() : null,
     client: inv.client,
     description: inv.description,
@@ -119,11 +122,14 @@ export async function POST(request: NextRequest) {
     const issuedAt = body.issuedAt
       ? new Date(`${String(body.issuedAt).slice(0, 10)}T12:00:00Z`)
       : new Date();
+    const dueAt = body.dueAt
+      ? new Date(`${String(body.dueAt).slice(0, 10)}T12:00:00Z`)
+      : issuedAt;
     const paidAt =
       status === "Paid"
         ? body.paidAt
           ? new Date(`${String(body.paidAt).slice(0, 10)}T12:00:00Z`)
-          : issuedAt
+          : new Date()
         : null;
 
     let invoiceNumber = String(body.invoiceNumber ?? "").trim();
@@ -143,6 +149,7 @@ export async function POST(request: NextRequest) {
       data: {
         invoiceNumber,
         issuedAt,
+        dueAt,
         paidAt,
         client,
         description,
