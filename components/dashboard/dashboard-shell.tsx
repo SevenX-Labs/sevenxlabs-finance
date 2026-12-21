@@ -17,6 +17,7 @@ import {
 import type {
   CapexMode,
   ExpenseCategory,
+  ExpenseEntry,
   Invoice,
   NavSectionId,
   NewEntryPayload,
@@ -46,6 +47,8 @@ export function DashboardShell() {
   const [expenses, setExpenses] = useState<ExpenseCategory[]>(
     INITIAL_EXPENSE_CATEGORIES
   );
+  const [expenseEntries, setExpenseEntries] =
+    useState<ExpenseEntry[]>(EXPENSE_ENTRIES);
   const [payables, setPayables] = useState<Payable[]>(PAYABLES);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -108,6 +111,28 @@ export function DashboardShell() {
     );
   };
 
+  const handleAddExpenseEntry = (entry: Omit<ExpenseEntry, "id">) => {
+    const newEntry: ExpenseEntry = {
+      ...entry,
+      id: `exp-${Date.now()}`,
+    };
+    setExpenseEntries((prev) => [newEntry, ...prev]);
+
+    const mappedType: "business" | "personal" =
+      entry.type === "personal" ? "personal" : "business";
+    setExpenses((prev) => [
+      {
+        id: newEntry.id,
+        label: entry.item,
+        amount: entry.amount,
+        type: mappedType,
+        isCapex: entry.type === "assets",
+        color: "#09090B",
+      },
+      ...prev,
+    ]);
+  };
+
   const handleAddEntry = (payload: NewEntryPayload) => {
     if (payload.kind === "invoice") {
       const nextNum = String(invoices.length + 1).padStart(3, "0");
@@ -124,14 +149,14 @@ export function DashboardShell() {
       setInvoices((prev) => [newInvoice, ...prev]);
     } else {
       const isPersonal = payload.expenseType === "personal";
-      const newExpense: ExpenseCategory = {
-        id: `exp-${Date.now()}`,
-        label: payload.clientOrCategory,
-        amount: payload.amount,
+      handleAddExpenseEntry({
+        date: "Dec 21",
+        item: payload.clientOrCategory,
+        category: isPersonal ? "Owner Draw" : "Business",
         type: isPersonal ? "personal" : "business",
-        color: "#09090B",
-      };
-      setExpenses((prev) => [newExpense, ...prev]);
+        amount: payload.amount,
+        notes: payload.title,
+      });
     }
   };
 
@@ -146,7 +171,12 @@ export function DashboardShell() {
           />
         );
       case "expenses":
-        return <ExpensesDrawings entries={EXPENSE_ENTRIES} />;
+        return (
+          <ExpensesDrawings
+            entries={expenseEntries}
+            onAddExpense={handleAddExpenseEntry}
+          />
+        );
       case "receivables":
         return (
           <ReceivablesAging
