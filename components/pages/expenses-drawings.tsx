@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   Calendar,
   Plus,
@@ -109,18 +109,6 @@ export function ExpensesDrawings({
   const [search, setSearch] = useState<string>("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-
-  const filterRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
-        setFilterOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -323,215 +311,36 @@ export function ExpensesDrawings({
 
       {/* Main Card */}
       <Card className="p-5 sm:p-6">
-        {/* Toolbar */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Type Tabs (All Expenses default) */}
-          <div className="flex items-center gap-1 overflow-x-auto rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setTypeFilter(tab.id)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all ${
-                  typeFilter === tab.id
-                    ? "bg-zinc-950 text-white shadow-sm"
-                    : "text-zinc-600 hover:text-zinc-950"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+        {/* Toolbar: Search + Filter only */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-md">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search expense, category, or note..."
+              className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2.5 pr-4 pl-10 text-[13.5px] text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-zinc-400 focus:bg-white focus:outline-none"
+            />
           </div>
 
-          {/* Search + Filter Popover Button */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 sm:flex-initial">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search expense, note..."
-                className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2 pr-3.5 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-zinc-400 focus:bg-white focus:outline-none sm:w-52"
-              />
-            </div>
-
-            {/* Filter Box Trigger */}
-            <div className="relative" ref={filterRef}>
-              <button
-                type="button"
-                onClick={() => setFilterOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-medium transition-all ${
-                  filterOpen || activeFilterCount > 0
-                    ? "border-zinc-950 bg-zinc-950 text-white"
-                    : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:text-zinc-950"
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span>Filter</span>
-                {activeFilterCount > 0 ? (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 font-mono text-[11px] font-bold text-zinc-950">
-                    {activeFilterCount}
-                  </span>
-                ) : null}
-              </button>
-
-              {/* Filter Popover Box */}
-              {filterOpen && (
-                <div className="animate-scale-in fixed inset-x-4 top-20 z-50 rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_20px_56px_rgba(9,9,11,0.16)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2.5 sm:w-[360px]">
-                  <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-                    <div>
-                      <div className="text-[14.5px] font-semibold text-zinc-950">
-                        Filter Expenses
-                      </div>
-                      <div className="text-[12px] text-zinc-500">
-                        Filter by type, category, date range, or sort order
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setFilterOpen(false)}
-                      className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
-                      aria-label="Close filters"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <div className="mt-4 space-y-4">
-                    {/* Type */}
-                    <div>
-                      <label className="mb-1.5 block text-[12px] font-semibold text-zinc-700">
-                        Expense Type
-                      </label>
-                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                        {TABS.map((tab) => (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setTypeFilter(tab.id)}
-                            className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
-                              typeFilter === tab.id
-                                ? "border-zinc-950 bg-zinc-950 text-white"
-                                : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
-                            }`}
-                          >
-                            {tab.id === "all" ? "All" : tab.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Category */}
-                    <div>
-                      <label className="mb-1.5 block text-[12px] font-semibold text-zinc-700">
-                        Category
-                      </label>
-                      <select
-                        value={categoryFilter}
-                        onChange={(e) => setCategoryFilter(e.target.value)}
-                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
-                      >
-                        <option value="all">All Categories</option>
-                        {categories.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Date Range */}
-                    <div>
-                      <label className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-zinc-700">
-                        <Calendar className="h-3.5 w-3.5 text-zinc-500" />
-                        Date Range
-                      </label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {DATE_PRESETS.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => setDatePreset(preset.id)}
-                            className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
-                              datePreset === preset.id
-                                ? "border-zinc-950 bg-zinc-950 text-white"
-                                : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      {datePreset === "custom" && (
-                        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          <div>
-                            <label className="mb-1 block text-[11px] font-medium text-zinc-500">
-                              From Date
-                            </label>
-                            <input
-                              type="date"
-                              value={customFrom}
-                              onChange={(e) => setCustomFrom(e.target.value)}
-                              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-[12.5px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[11px] font-medium text-zinc-500">
-                              To Date
-                            </label>
-                            <input
-                              type="date"
-                              value={customTo}
-                              onChange={(e) => setCustomTo(e.target.value)}
-                              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-[12.5px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Sort */}
-                    <div>
-                      <label className="mb-1.5 block text-[12px] font-semibold text-zinc-700">
-                        Sort By
-                      </label>
-                      <select
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value as SortOption)}
-                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
-                      >
-                        <option value="date_desc">Newest First</option>
-                        <option value="date_asc">Oldest First</option>
-                        <option value="amount_desc">Highest Amount</option>
-                        <option value="amount_asc">Lowest Amount</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Popover Actions */}
-                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3.5">
-                    <button
-                      type="button"
-                      onClick={resetFilters}
-                      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-zinc-600 hover:text-zinc-950"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Reset All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFilterOpen(false)}
-                      className="rounded-full bg-zinc-950 px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-zinc-800"
-                    >
-                      Done
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setFilterOpen(true)}
+            className={`inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-[13.5px] font-medium transition-all sm:w-auto ${
+              filterOpen || activeFilterCount > 0
+                ? "border-zinc-950 bg-zinc-950 text-white shadow-sm"
+                : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:text-zinc-950"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            <span>Filter</span>
+            {activeFilterCount > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 font-mono text-[11px] font-bold text-zinc-950">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
         </div>
 
         {/* Summary Line & Active Filter Chips */}
@@ -544,6 +353,17 @@ export function ExpensesDrawings({
               </span>{" "}
               of {entries.length} expenses
             </span>
+
+            {typeFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setTypeFilter("all")}
+                className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-200"
+              >
+                {TABS.find((t) => t.id === typeFilter)?.label}
+                <X className="h-3 w-3" />
+              </button>
+            )}
 
             {categoryFilter !== "all" && (
               <button
@@ -696,6 +516,168 @@ export function ExpensesDrawings({
           )}
         </div>
       </Card>
+
+      {/* Centered Responsive Filter Modal */}
+      {filterOpen && (
+        <div
+          className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/40 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setFilterOpen(false)}
+        >
+          <div
+            className="animate-scale-in max-h-[88vh] w-full overflow-y-auto rounded-t-3xl border border-zinc-200 bg-white p-5 shadow-[0_24px_64px_rgba(9,9,11,0.2)] sm:max-w-md sm:rounded-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-100 pb-3.5">
+              <div>
+                <h2 className="text-[17px] font-bold text-zinc-950">
+                  Filter Expenses
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-zinc-500">
+                  Filter by type, category, date range, or sort order
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFilterOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                aria-label="Close filters"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-5">
+              {/* Type */}
+              <div>
+                <label className="mb-2 block text-[12.5px] font-semibold text-zinc-700">
+                  Expense Type
+                </label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setTypeFilter(tab.id)}
+                      className={`rounded-xl border px-3 py-2 text-[12.5px] font-medium transition-colors ${
+                        typeFilter === tab.id
+                          ? "border-zinc-950 bg-zinc-950 text-white"
+                          : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
+                      }`}
+                    >
+                      {tab.id === "all" ? "All" : tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Category */}
+              <div>
+                <label className="mb-2 block text-[12.5px] font-semibold text-zinc-700">
+                  Category
+                </label>
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13.5px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+                >
+                  <option value="all">All Categories</option>
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Date Range */}
+              <div>
+                <label className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-zinc-700">
+                  <Calendar className="h-4 w-4 text-zinc-500" />
+                  Date Range
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {DATE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setDatePreset(preset.id)}
+                      className={`rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                        datePreset === preset.id
+                          ? "border-zinc-950 bg-zinc-950 text-white"
+                          : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                {datePreset === "custom" && (
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[12px] font-medium text-zinc-500">
+                        From Date
+                      </label>
+                      <input
+                        type="date"
+                        value={customFrom}
+                        onChange={(e) => setCustomFrom(e.target.value)}
+                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[12px] font-medium text-zinc-500">
+                        To Date
+                      </label>
+                      <input
+                        type="date"
+                        value={customTo}
+                        onChange={(e) => setCustomTo(e.target.value)}
+                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Sort */}
+              <div>
+                <label className="mb-2 block text-[12.5px] font-semibold text-zinc-700">
+                  Sort By
+                </label>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13.5px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+                >
+                  <option value="date_desc">Newest First</option>
+                  <option value="date_asc">Oldest First</option>
+                  <option value="amount_desc">Highest Amount</option>
+                  <option value="amount_asc">Lowest Amount</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-600 hover:text-zinc-950"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset All
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterOpen(false)}
+                className="rounded-full bg-zinc-950 px-6 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800"
+              >
+                Apply Filters
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Responsive Add Expense Modal */}
       {showAddModal && (
