@@ -1,0 +1,194 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  CLIENT_CONCENTRATION,
+  EXPENSE_ENTRIES,
+  INITIAL_EXPENSE_CATEGORIES,
+  INITIAL_INVOICES,
+  MONTHLY_CASH_FLOW,
+  PAYABLES,
+} from "@/data/mock-finance";
+import {
+  computeAgingBuckets,
+  computeKpis,
+  computeOutflowSummary,
+} from "@/lib/calculations";
+import type {
+  CapexMode,
+  ExpenseCategory,
+  Invoice,
+  NavSectionId,
+  NewEntryPayload,
+  Payable,
+} from "@/types/finance";
+import { TopNavbar } from "@/components/layout/top-navbar";
+import { Header } from "@/components/layout/header";
+import { KpiGrid } from "@/components/dashboard/kpi-grid";
+import { CashFlowChart } from "@/components/dashboard/cash-flow-chart";
+import { OutflowsBreakdown } from "@/components/dashboard/outflows-breakdown";
+import { CashRunwayGauge } from "@/components/dashboard/cash-runway-gauge";
+import { ClientConcentration } from "@/components/dashboard/client-concentration";
+import { ArAgingBuckets } from "@/components/dashboard/ar-aging-buckets";
+import { InvoicesTable } from "@/components/dashboard/invoices-table";
+import { NewEntryModal } from "@/components/dashboard/new-entry-modal";
+import { IncomeInvoices } from "@/components/pages/income-invoices";
+import { ExpensesDrawings } from "@/components/pages/expenses-drawings";
+import { ReceivablesAging } from "@/components/pages/receivables-aging";
+import { PayablesBills } from "@/components/pages/payables-bills";
+import { PLReports } from "@/components/pages/pl-reports";
+
+export function DashboardShell() {
+  const [activeSection, setActiveSection] = useState<NavSectionId>("overview");
+  const [capexMode, setCapexMode] = useState<CapexMode>("include");
+  const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
+  const [expenses, setExpenses] = useState<ExpenseCategory[]>(
+    INITIAL_EXPENSE_CATEGORIES
+  );
+  const [payables, setPayables] = useState<Payable[]>(PAYABLES);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const outflowSummary = useMemo(
+    () => computeOutflowSummary(expenses, capexMode),
+    [expenses, capexMode]
+  );
+
+  const kpis = useMemo(
+    () => computeKpis(invoices, outflowSummary, capexMode),
+    [invoices, outflowSummary, capexMode]
+  );
+
+  const agingBuckets = useMemo(() => computeAgingBuckets(invoices), [invoices]);
+
+  const handleMarkPaid = (invoiceId: string) => {
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        inv.id === invoiceId
+          ? { ...inv, status: "Paid", daysOutstanding: 0 }
+          : inv
+      )
+    );
+  };
+
+  const handleAddInvoice = (inv: Omit<Invoice, "id">) => {
+    const newInvoice: Invoice = {
+      ...inv,
+      id: `inv-${Date.now()}`,
+    };
+    setInvoices((prev) => [newInvoice, ...prev]);
+  };
+
+  const handleMarkPayablePaid = (payableId: string) => {
+    setPayables((prev) =>
+      prev.map((p) =>
+        p.id === payableId ? { ...p, status: "Paid" } : p
+      )
+    );
+  };
+
+  const handleAddEntry = (payload: NewEntryPayload) => {
+    if (payload.kind === "invoice") {
+      const nextNum = String(invoices.length + 1).padStart(3, "0");
+      const newInvoice: Invoice = {
+        id: `inv-${Date.now()}`,
+        invoiceNumber: `SXL-INV-${nextNum}`,
+        date: "Dec 21",
+        client: payload.clientOrCategory,
+        description: payload.title,
+        amount: payload.amount,
+        status: payload.status ?? "Unpaid",
+        daysOutstanding: payload.status === "Paid" ? 0 : 1,
+      };
+      setInvoices((prev) => [newInvoice, ...prev]);
+    } else {
+      const isPersonal = payload.expenseType === "personal";
+      const newExpense: ExpenseCategory = {
+        id: `exp-${Date.now()}`,
+        label: payload.clientOrCategory,
+        amount: payload.amount,
+        type: isPersonal ? "personal" : "business",
+        color: "#09090B",
+      };
+      setExpenses((prev) => [newExpense, ...prev]);
+    }
+  };
+
+  const renderContent = () => {
+    switch (activeSection) {
+      case "income":
+        return (
+          <IncomeInvoices
+            invoices={invoices}
+            onMarkPaid={handleMarkPaid}
+            onAddInvoice={handleAddInvoice}
+          />
+        );
+      case "expenses":
+        return <ExpensesDrawings entries={EXPENSE_ENTRIES} />;
+      case "receivables":
+        return (
+          <ReceivablesAging
+            invoices={invoices}
+            onMarkPaid={handleMarkPaid}
+          />
+        );
+      case "payables":
+        return (
+          <PayablesBills
+            payables={payables}
+            onMarkPaid={handleMarkPayablePaid}
+          />
+        );
+      case "reports":
+        return (
+          <PLReports invoices={invoices} expenseCategories={expenses} />
+        );
+      default:
+        return (
+          <>
+            <Header
+              capexMode={capexMode}
+              onChangeCapexMode={setCapexMode}
+              onOpenNewEntry={() => setIsModalOpen(true)}
+            />
+
+            <KpiGrid metrics={kpis} />
+
+            <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.58fr_1fr]">
+              <CashFlowChart data={MONTHLY_CASH_FLOW} />
+              <OutflowsBreakdown summary={outflowSummary} />
+            </section>
+
+            <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <CashRunwayGauge availableCash={kpis.availableCash} />
+              <ClientConcentration clients={CLIENT_CONCENTRATION} />
+              <ArAgingBuckets buckets={agingBuckets} />
+            </section>
+
+            <InvoicesTable invoices={invoices} onMarkPaid={handleMarkPaid} />
+          </>
+        );
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-[#09090B]">
+      <TopNavbar
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+      />
+
+      <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1260px] space-y-4">
+          {renderContent()}
+        </div>
+      </main>
+
+      <NewEntryModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleAddEntry}
+      />
+    </div>
+  );
+}
