@@ -329,12 +329,12 @@ export function TopNavbar({
         </div>
       </header>
 
-      {/* Mobile & Tablet Fixed Bottom Navbar */}
+      {/* Mobile & Tablet Floating Icon-Only Bottom Navbar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/80 bg-white/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(9,9,11,0.06)] backdrop-blur-xl lg:hidden"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 lg:hidden"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-6 gap-0.5">
+        <div className="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-950/92 p-1.5 shadow-[0_12px_36px_rgba(9,9,11,0.34)] backdrop-blur-xl">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
@@ -342,22 +342,19 @@ export function TopNavbar({
               <button
                 key={item.id}
                 type="button"
+                aria-label={item.label}
+                title={item.label}
                 onClick={() => handleSelect(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-all ${
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition-all duration-200 active:scale-95 ${
                   isActive
-                    ? "bg-zinc-950 text-white shadow-xs"
-                    : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                    ? "bg-white text-zinc-950 shadow-sm"
+                    : "text-zinc-400 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${
-                    isActive ? "text-emerald-400" : "text-zinc-400"
-                  }`}
-                  strokeWidth={isActive ? 2.1 : 1.75}
+                  className="h-5 w-5"
+                  strokeWidth={isActive ? 2.2 : 1.75}
                 />
-                <span className="truncate text-[10px] font-semibold leading-none">
-                  {item.shortLabel}
-                </span>
               </button>
             );
           })}
