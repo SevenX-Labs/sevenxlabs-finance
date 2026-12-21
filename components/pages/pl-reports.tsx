@@ -18,6 +18,11 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
   const cashReceived = invoices
     .filter((i) => i.status === "Paid")
     .reduce((s, i) => s + i.amount, 0);
+  const uniqueClients = new Set(invoices.map((i) => i.client)).size;
+  const avgRevenuePerClient =
+    uniqueClients > 0 ? totalIncome / uniqueClients : 0;
+  const avgMonthlyPerClient = avgRevenuePerClient / 6;
+  const projectedLtv12m = avgMonthlyPerClient * 12;
 
   const bizCategories = expenseCategories.filter((c) => c.type === "business");
   const assetCategories = bizCategories.filter((c) => c.isCapex);
@@ -179,6 +184,54 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
           </div>
         </Card>
       </section>
+
+      {/* Client Value Metrics */}
+      <Card className="p-5 sm:p-6">
+        <h2 className="text-[15px] font-semibold text-zinc-900">
+          Client Value Metrics
+        </h2>
+        <p className="mt-0.5 text-[12.5px] text-zinc-500">
+          Helps you decide how much you can safely spend to win a new client
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4">
+            <div className="font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-500">
+              AVG REVENUE PER CLIENT
+            </div>
+            <div className="mt-1.5 font-mono text-[22px] font-bold text-zinc-950 tabular-nums">
+              {formatINR(avgRevenuePerClient)}
+            </div>
+            <div className="mt-1 text-[12px] text-zinc-500">
+              Across {uniqueClients} active clients (6 months)
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4">
+            <div className="font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-500">
+              AVG MONTHLY / CLIENT
+            </div>
+            <div className="mt-1.5 font-mono text-[22px] font-bold text-zinc-950 tabular-nums">
+              {formatINR(avgMonthlyPerClient)}/mo
+            </div>
+            <div className="mt-1 text-[12px] text-zinc-500">
+              Average income per client each month
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-violet-200/80 bg-violet-50/60 p-4">
+            <div className="font-mono text-[11px] font-semibold tracking-[0.06em] text-violet-700">
+              PROJECTED LTV (12 MONTHS)
+            </div>
+            <div className="mt-1.5 font-mono text-[22px] font-bold text-violet-800 tabular-nums">
+              {formatINR(projectedLtv12m)}
+            </div>
+            <div className="mt-1 text-[12px] text-violet-700/80">
+              Expected revenue if a client stays 1 year
+            </div>
+          </div>
+        </div>
+      </Card>
 
       {/* Detailed breakdown */}
       <Card className="p-5">

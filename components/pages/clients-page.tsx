@@ -67,6 +67,7 @@ export function ClientsPage({ invoices, onMarkPaid }: ClientsPageProps) {
   const [filter, setFilter] = useState<ClientFilter>("all");
   const [expandedClient, setExpandedClient] = useState<string | null>(null);
   const [copiedClient, setCopiedClient] = useState<string | null>(null);
+  const [avgStayMonths, setAvgStayMonths] = useState<number>(12);
 
   const totalRevenue = useMemo(
     () => invoices.reduce((sum, i) => sum + i.amount, 0),
@@ -120,6 +121,8 @@ export function ClientsPage({ invoices, onMarkPaid }: ClientsPageProps) {
   const topClient = clients[0];
   const avgClientValue =
     clients.length > 0 ? totalRevenue / clients.length : 0;
+  const avgMonthlyPerClient = avgClientValue / 6;
+  const clientLtv = avgMonthlyPerClient * avgStayMonths;
   const dueClientsCount = clients.filter((c) => c.totalPending > 0).length;
 
   const filtered = clients.filter((c) => {
@@ -144,13 +147,38 @@ export function ClientsPage({ invoices, onMarkPaid }: ClientsPageProps) {
 
   return (
     <div className="space-y-5">
-      <header className="pb-1">
-        <h1 className="text-[28px] font-bold tracking-[-0.03em] text-zinc-950">
-          Clients
-        </h1>
-        <p className="mt-1 text-[14px] text-zinc-500">
-          Track client value, payment reliability, and revenue concentration
-        </p>
+      <header className="flex flex-col justify-between gap-4 pb-1 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-zinc-950">
+            Clients
+          </h1>
+          <p className="mt-1 text-[14px] text-zinc-500">
+            Track client value, lifetime value (LTV), and payment reliability
+          </p>
+        </div>
+
+        {/* Avg Stay Assumption for LTV */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[12px] font-medium text-zinc-500">
+            Avg client stay (LTV):
+          </span>
+          <div className="inline-flex items-center rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1">
+            {[6, 12, 18, 24].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setAvgStayMonths(m)}
+                className={`rounded-full px-3 py-1 font-mono text-[12px] font-medium transition-all ${
+                  avgStayMonths === m
+                    ? "bg-zinc-950 text-white shadow-sm"
+                    : "text-zinc-600 hover:text-zinc-950"
+                }`}
+              >
+                {m}m
+              </button>
+            ))}
+          </div>
+        </div>
       </header>
 
       <div className="rounded-xl border border-blue-200/80 bg-blue-50/60 px-4 py-3 text-[13px] text-blue-900">
@@ -161,7 +189,7 @@ export function ClientsPage({ invoices, onMarkPaid }: ClientsPageProps) {
       </div>
 
       {/* Summary KPIs */}
-      <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Card hover className="px-5 py-4">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-zinc-950" />
@@ -198,14 +226,29 @@ export function ClientsPage({ invoices, onMarkPaid }: ClientsPageProps) {
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-500">
-              AVG PER CLIENT
+              AVG REV / CLIENT
             </span>
           </div>
           <div className="mt-2.5 font-mono text-[26px] font-bold leading-none text-zinc-950 tabular-nums">
             {formatINR(avgClientValue)}
           </div>
           <div className="mt-1.5 text-[12.5px] text-zinc-500">
-            Average billed revenue
+            {formatINR(avgMonthlyPerClient)}/mo per client
+          </div>
+        </Card>
+
+        <Card hover className="px-5 py-4">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-violet-500" />
+            <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-500">
+              CLIENT LTV ({avgStayMonths}M)
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-[26px] font-bold leading-none text-zinc-950 tabular-nums">
+            {formatINR(clientLtv)}
+          </div>
+          <div className="mt-1.5 text-[12.5px] text-zinc-500">
+            Expected per client
           </div>
         </Card>
 
@@ -295,7 +338,11 @@ export function ClientsPage({ invoices, onMarkPaid }: ClientsPageProps) {
                         {client.invoiceCount} invoice
                         {client.invoiceCount === 1 ? "" : "s"} · Avg{" "}
                         {formatINR(client.avgInvoice)} ·{" "}
-                        {formatPercent(client.sharePct)} of income
+                        {formatPercent(client.sharePct)} share · Est.{" "}
+                        {avgStayMonths}m LTV:{" "}
+                        <span className="font-semibold text-violet-700">
+                          {formatINR((client.totalBilled / 6) * avgStayMonths)}
+                        </span>
                       </p>
                     </div>
                   </div>

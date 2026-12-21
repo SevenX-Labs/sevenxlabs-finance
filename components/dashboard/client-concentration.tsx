@@ -14,13 +14,14 @@ const CLIENT_COLORS = ["#09090B", "#3B82F6", "#8B5CF6", "#10B981"];
 export function ClientConcentration({ clients }: ClientConcentrationProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const totalRevenue = clients.reduce((sum, c) => sum + c.revenue, 0);
+  const avgPerClient = clients.length > 0 ? totalRevenue / clients.length : 0;
 
   return (
     <Card hover className="flex flex-col justify-between p-6">
       <div>
         <CardHeader
           title="Top Clients"
-          subtitle={`Income share by client · ${formatINR(totalRevenue)} total`}
+          subtitle={`${clients.length} clients · ${formatINR(avgPerClient)} avg · ${formatINR(totalRevenue)} total`}
         />
 
         {/* Stacked horizontal bar */}
