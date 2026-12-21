@@ -68,10 +68,10 @@ export function FinancialInsights({
   topClientSharePct,
   onNavigate,
 }: FinancialInsightsProps) {
-  const runwayMonths = Math.max(
-    metrics.availableCash / RECURRING_BURN_MONTHLY,
-    0
-  );
+  const safeCash = Math.max(metrics.availableCash, 0);
+  const dailySpend = RECURRING_BURN_MONTHLY / 30;
+  const daysLeft = Math.round(safeCash / dailySpend);
+  const runwayMonths = safeCash / RECURRING_BURN_MONTHLY;
 
   const items: MetricGuideItem[] = [
     {
@@ -87,9 +87,12 @@ export function FinancialInsights({
     {
       icon: Gauge,
       label: "Cash Runway",
-      value: `${runwayMonths.toFixed(1)} mo`,
-      meaning: "How long cash lasts if no new income comes in.",
-      detail: `${formatINR(RECURRING_BURN_MONTHLY)}/mo avg expense`,
+      value:
+        runwayMonths < 1
+          ? `${daysLeft} days`
+          : `${runwayMonths.toFixed(1)} mo`,
+      meaning: "How long cash lasts with zero new income.",
+      detail: `${formatINR(safeCash)} ÷ ${formatINR(dailySpend)}/day`,
       tone:
         runwayMonths >= 3
           ? "positive"

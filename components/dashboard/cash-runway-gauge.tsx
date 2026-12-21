@@ -7,10 +7,18 @@ interface CashRunwayGaugeProps {
 }
 
 export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
-  const months = Math.max(availableCash / RECURRING_BURN_MONTHLY, 0);
+  const safeCash = Math.max(availableCash, 0);
+  const dailySpend = RECURRING_BURN_MONTHLY / 30;
+  const daysLeft = Math.round(safeCash / dailySpend);
+  const months = safeCash / RECURRING_BURN_MONTHLY;
+  const proFormaMonths = PRO_FORMA_CASH / RECURRING_BURN_MONTHLY;
+
+  const showInDays = months < 1;
+  const bigValue = showInDays ? `${daysLeft}` : months.toFixed(1);
+  const bigUnit = showInDays ? (daysLeft === 1 ? "day left" : "days left") : "months left";
+
   const maxMonths = 6;
   const clampedRatio = Math.min(months / maxMonths, 1);
-
   const radius = 66;
   const arcLength = Math.PI * radius;
   const fillLength = Math.max(clampedRatio * arcLength, months > 0 ? 22 : 0);
@@ -29,7 +37,7 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
             pill: "bg-amber-50 text-amber-700 border-amber-200/80",
           }
         : {
-            label: "Low Runway",
+            label: "Low Cash",
             color: "#E11D48",
             pill: "bg-rose-50 text-rose-700 border-rose-200/80",
           };
@@ -38,7 +46,7 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
     <Card hover className="flex flex-col justify-between p-6">
       <CardHeader
         title="Cash Runway"
-        subtitle="How long cash lasts with no new income"
+        subtitle="Days your cash lasts with no new income"
         action={
           <span
             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold ${status.pill}`}
@@ -48,7 +56,7 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
         }
       />
 
-      <div className="my-5 flex flex-col items-center">
+      <div className="my-4 flex flex-col items-center">
         <div className="relative h-[106px] w-[184px]">
           <svg
             viewBox="0 0 184 106"
@@ -74,23 +82,32 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
           </svg>
           <div className="absolute right-0 bottom-2 left-0 flex flex-col items-center text-center">
             <span className="animate-number-in font-mono text-[32px] font-bold leading-none tracking-[-0.03em] text-zinc-950">
-              {months.toFixed(1)}
+              {bigValue}
             </span>
             <span className="mt-1.5 text-[12px] font-medium text-zinc-500">
-              months
+              {bigUnit}
             </span>
           </div>
         </div>
+
+        {/* Clear live math explanation */}
+        <p className="mt-2 rounded-lg bg-zinc-50 px-3 py-1.5 text-center font-mono text-[11.5px] text-zinc-600">
+          {formatINR(safeCash)} ÷ {formatINR(dailySpend)}/day ={" "}
+          <span className="font-bold text-zinc-950">{daysLeft} days</span>
+        </p>
       </div>
 
       <div>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/80 px-3.5 py-2.5">
             <div className="font-mono text-[10.5px] font-semibold tracking-[0.06em] text-zinc-500">
-              CURRENT CASH
+              RIGHT NOW
             </div>
             <div className="mt-1 font-mono text-[16px] font-bold tabular-nums text-zinc-950">
               {formatINR(availableCash)}
+            </div>
+            <div className="mt-0.5 text-[11px] font-medium text-zinc-500">
+              ~{daysLeft} days left
             </div>
           </div>
           <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-3.5 py-2.5 text-right">
@@ -100,13 +117,17 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
             <div className="mt-1 font-mono text-[16px] font-bold text-emerald-700 tabular-nums">
               {formatINR(PRO_FORMA_CASH)}
             </div>
+            <div className="mt-0.5 text-[11px] font-medium text-emerald-700">
+              ~{proFormaMonths.toFixed(1)} months left
+            </div>
           </div>
         </div>
-        <p className="mt-3 text-center font-mono text-[12px] text-zinc-500">
-          Avg monthly expense:{" "}
+        <p className="mt-3 text-center font-mono text-[11.5px] text-zinc-500">
+          Monthly expense:{" "}
           <span className="font-semibold text-zinc-800">
-            {formatINR(RECURRING_BURN_MONTHLY)}/mo
-          </span>
+            {formatINR(RECURRING_BURN_MONTHLY)}
+          </span>{" "}
+          ({formatINR(dailySpend)}/day)
         </p>
       </div>
     </Card>
