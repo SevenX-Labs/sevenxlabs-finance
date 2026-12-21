@@ -146,7 +146,7 @@ export function KpiGrid({ metrics, onNavigate }: KpiGridProps) {
 
             <div className="mt-4 w-full">
               <div
-                className={`animate-number-in font-mono text-[27px] font-bold leading-none tracking-[-0.03em] tabular-nums xl:text-[26px] 2xl:text-[29px] ${
+                className={`animate-number-in font-mono text-[22px] font-bold leading-none tracking-[-0.03em] tabular-nums sm:text-[27px] xl:text-[26px] 2xl:text-[29px] ${
                   item.valueClass ?? "text-zinc-950"
                 }`}
                 style={{ animationDelay: `${i * 60}ms` }}

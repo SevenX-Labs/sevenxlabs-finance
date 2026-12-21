@@ -97,25 +97,25 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
       </header>
 
       {/* Toggle for asset exclusion */}
-      <Card className="flex items-center justify-between px-5 py-3.5">
+      <Card className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="text-[12.5px] font-medium text-[#09090B]">
             Hide ₹27,000 Mobile Purchase
           </span>
-          <span className="ml-2 text-[12px] text-zinc-500">
+          <span className="mt-0.5 block text-[12px] text-zinc-500 sm:ml-2 sm:mt-0 sm:inline">
             Shows regular net profit margin without this one-time asset
           </span>
         </div>
         <button
           type="button"
           onClick={() => setHideAssets(!hideAssets)}
-          className={`relative h-5 w-9 rounded-full transition-colors ${
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
             hideAssets ? "bg-[#09090B]" : "bg-[#E4E4E7]"
           }`}
         >
           <span
-            className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
-              hideAssets ? "translate-x-4" : ""
+            className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+              hideAssets ? "translate-x-5" : ""
             }`}
           />
         </button>
@@ -234,12 +234,14 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
       </Card>
 
       {/* Detailed breakdown */}
-      <Card className="p-5">
+      <Card className="p-4 sm:p-5">
         <h2 className="text-[15px] font-semibold text-zinc-900">
           Detailed Breakdown
         </h2>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[500px] border-collapse text-left">
+
+        {/* Desktop table */}
+        <div className="mt-4 hidden overflow-x-auto sm:block">
+          <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#E4E4E7] font-mono text-[11px] font-medium tracking-[0.08em] text-zinc-500">
                 <th className="py-3 pr-4">ITEM</th>
@@ -303,6 +305,42 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
               </tr>
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile stacked view */}
+        <div className="mt-4 space-y-2 sm:hidden">
+          {[
+            { label: "Total Income", value: formatINR(totalIncome), color: "text-[#16A34A]" },
+            { label: "Income Received", value: formatINR(cashReceived), color: "text-[#09090B]" },
+            { label: "Receivables (Pending)", value: formatINR(totalIncome - cashReceived), color: "text-[#D97706]" },
+            { label: "Business Expenses", value: `− ${formatINR(nonAssetBizTotal)}`, color: "text-[#DC2626]" },
+            ...(!hideAssets && assetTotal > 0 ? [{ label: "Asset Purchases", value: `− ${formatINR(assetTotal)}`, color: "text-[#DC2626]" }] : []),
+            { label: "Personal Expenses", value: `− ${formatINR(personalTotal)}`, color: "text-[#DC2626]" },
+          ].map((row) => (
+            <div key={row.label} className="flex items-center justify-between rounded-lg px-1 py-2">
+              <span className="text-[13px] text-[#52525B]">{row.label}</span>
+              <span className={`font-mono text-[13.5px] font-semibold tabular-nums ${row.color}`}>
+                {row.value}
+              </span>
+            </div>
+          ))}
+          <div className="rounded-xl bg-[#F0FDF4] px-3 py-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[13.5px] font-semibold text-[#09090B]">Net Profit</span>
+              <span className={`font-mono text-[17px] font-bold tabular-nums ${businessProfit >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"}`}>
+                {formatINR(businessProfit)}
+              </span>
+            </div>
+            <div className="mt-0.5 text-[11.5px] text-zinc-500">{formatPercent(profitMargin)} margin</div>
+          </div>
+          <div className="rounded-xl bg-[#FAFAFA] px-3 py-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[13.5px] font-semibold text-[#09090B]">Cash Left</span>
+              <span className={`font-mono text-[17px] font-bold tabular-nums ${cashLeft >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"}`}>
+                {formatINR(cashLeft)}
+              </span>
+            </div>
+          </div>
         </div>
       </Card>
     </div>

@@ -13,7 +13,6 @@ import type {
   KpiMetrics,
   MonthlyCashFlow,
   NavSectionId,
-  NewEntryPayload,
   OutflowSummary,
   PeriodFilter,
 } from "@/types/finance";
@@ -27,7 +26,6 @@ import { ClientConcentration } from "@/components/dashboard/client-concentration
 import { ArAgingBuckets } from "@/components/dashboard/ar-aging-buckets";
 import { FinancialInsights } from "@/components/dashboard/financial-insights";
 import { InvoicesTable } from "@/components/dashboard/invoices-table";
-import { NewEntryModal } from "@/components/dashboard/new-entry-modal";
 import { IncomeInvoices } from "@/components/pages/income-invoices";
 import { ExpensesDrawings } from "@/components/pages/expenses-drawings";
 import { ReceivablesAging } from "@/components/pages/receivables-aging";
@@ -69,7 +67,6 @@ export function DashboardShell() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -451,33 +448,6 @@ export function DashboardShell() {
     }
   };
 
-  const handleAddEntry = (payload: NewEntryPayload) => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    if (payload.kind === "invoice") {
-      handleAddInvoice({
-        invoiceNumber: "",
-        date: "",
-        issuedAt: todayIso,
-        client: payload.clientOrCategory,
-        description: payload.title,
-        amount: payload.amount,
-        status: payload.status ?? "Unpaid",
-        daysOutstanding: payload.status === "Paid" ? 0 : 1,
-      });
-    } else {
-      const isPersonal = payload.expenseType === "personal";
-      handleAddExpenseEntry({
-        date: "",
-        spentAt: todayIso,
-        item: payload.clientOrCategory,
-        category: isPersonal ? "Personal" : "Business",
-        type: isPersonal ? "personal" : "business",
-        amount: payload.amount,
-        notes: payload.title,
-      });
-    }
-  };
-
   const renderContent = () => {
     if (loading) {
       return (
@@ -551,7 +521,7 @@ export function DashboardShell() {
       default:
         return (
           <>
-            <Header onOpenNewEntry={() => setIsModalOpen(true)} />
+            <Header />
 
             <KpiGrid metrics={kpis} onNavigate={setActiveSection} />
 
@@ -605,12 +575,6 @@ export function DashboardShell() {
           {renderContent()}
         </div>
       </main>
-
-      <NewEntryModal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSubmit={handleAddEntry}
-      />
 
       {toast && (
         <div className="animate-fade-in fixed right-5 bottom-5 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl">

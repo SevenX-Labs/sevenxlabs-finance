@@ -172,7 +172,7 @@ export function ReceivablesAging({
                 {b.label}
               </span>
             </div>
-            <div className="mt-2.5 font-mono text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums text-zinc-950">
+            <div className="mt-2.5 font-mono text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-zinc-950 sm:text-[26px]">
               {formatINR(b.amount)}
             </div>
             <div className="mt-1.5 text-[12px] font-medium text-zinc-500">

@@ -2,15 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   ArrowRight,
-  Bell,
   Calendar,
   ChevronDown,
   Clock,
   DollarSign,
   LayoutGrid,
-  Menu,
   Receipt,
   Search,
   TrendingUp,
@@ -86,12 +83,9 @@ export function TopNavbar({
   onChangePeriod,
   availablePeriods = { years: [2026], months: [] },
 }: TopNavbarProps) {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const notifRef = useRef<HTMLDivElement>(null);
   const periodRef = useRef<HTMLDivElement>(null);
 
   const periodLabel =
@@ -107,11 +101,6 @@ export function TopNavbar({
               { month: "short", year: "numeric", timeZone: "UTC" }
             )
           : "All Time";
-
-  const overdueInvoices = invoices.filter(
-    (inv) => inv.status === "Unpaid" && inv.daysOutstanding >= 30
-  );
-  const unpaidInvoices = invoices.filter((inv) => inv.status === "Unpaid");
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -467,22 +456,134 @@ export function TopNavbar({
                 <Search className="h-4 w-4" />
                 Find an invoice or page...
               </button>
-              <div className="rounded-xl bg-zinc-100 px-3.5 py-2.5 font-mono text-[12px] font-semibold text-zinc-700">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setPeriodOpen(true);
+                }}
+                className="flex items-center gap-1.5 rounded-xl bg-zinc-100 px-3.5 py-2.5 font-mono text-[12px] font-semibold text-zinc-700 active:bg-zinc-200"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 {periodLabel}
-              </div>
+                <ChevronDown className="h-3 w-3 text-zinc-400" />
+              </button>
             </div>
           </div>
         )}
       </header>
 
+      {/* Mobile Period Filter Modal */}
+      {periodOpen && onChangePeriod && (
+        <div
+          className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/40 backdrop-blur-xs sm:hidden"
+          onClick={() => setPeriodOpen(false)}
+        >
+          <div
+            className="animate-scale-in w-full rounded-t-3xl border border-zinc-200 bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3">
+              <h3 className="text-[16px] font-bold text-zinc-950">Filter Period</h3>
+              <button
+                type="button"
+                onClick={() => setPeriodOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onChangePeriod({ mode: "all" });
+                setPeriodOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-[14px] font-medium transition-colors ${
+                period.mode === "all"
+                  ? "bg-zinc-950 text-white"
+                  : "text-zinc-700 active:bg-zinc-100"
+              }`}
+            >
+              <span>All Time</span>
+              <Calendar className="h-4 w-4 opacity-70" />
+            </button>
+
+            {availablePeriods.years.length > 0 && (
+              <div className="mt-3 border-t border-zinc-100 pt-3">
+                <div className="px-1 pb-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
+                  By Year
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {availablePeriods.years.map((year) => (
+                    <button
+                      key={year}
+                      type="button"
+                      onClick={() => {
+                        onChangePeriod({ mode: "year", year });
+                        setPeriodOpen(false);
+                      }}
+                      className={`rounded-xl px-4 py-2.5 font-mono text-[13px] font-semibold transition-colors ${
+                        period.mode === "year" && period.year === year
+                          ? "bg-zinc-950 text-white"
+                          : "bg-zinc-100 text-zinc-700 active:bg-zinc-200"
+                      }`}
+                    >
+                      {year}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {availablePeriods.months.length > 0 && (
+              <div className="mt-3 border-t border-zinc-100 pt-3">
+                <div className="px-1 pb-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
+                  By Month
+                </div>
+                <div className="max-h-48 space-y-1 overflow-y-auto">
+                  {availablePeriods.months.map((m) => {
+                    const active =
+                      period.mode === "month" &&
+                      period.year === m.year &&
+                      period.month === m.month;
+                    return (
+                      <button
+                        key={`${m.year}-${m.month}`}
+                        type="button"
+                        onClick={() => {
+                          onChangePeriod({
+                            mode: "month",
+                            year: m.year,
+                            month: m.month,
+                          });
+                          setPeriodOpen(false);
+                        }}
+                        className={`flex w-full items-center rounded-xl px-3.5 py-2.5 font-mono text-[13px] font-medium transition-colors ${
+                          active
+                            ? "bg-zinc-950 text-white"
+                            : "text-zinc-700 active:bg-zinc-100"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Search Modal */}
       {searchOpen && (
         <div
-          className="animate-overlay-in fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/40 px-4 pt-20 backdrop-blur-xs"
+          className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/40 px-0 backdrop-blur-xs sm:items-start sm:px-4 sm:pt-20"
           onClick={() => setSearchOpen(false)}
         >
           <div
-            className="animate-scale-in w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-[0_24px_64px_rgba(9,9,11,0.2)]"
+            className="animate-scale-in w-full max-w-lg overflow-hidden rounded-t-3xl border border-zinc-200 bg-white shadow-[0_24px_64px_rgba(9,9,11,0.2)] sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 border-b border-zinc-100 px-4 py-3.5">

@@ -298,7 +298,7 @@ export function ExpensesDrawings({
                   {kpi.label}
                 </span>
               </div>
-              <div className="mt-2.5 font-mono text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums text-zinc-950">
+              <div className="mt-2.5 font-mono text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-zinc-950 sm:text-[26px]">
                 {kpi.value}
               </div>
               <div className="mt-1.5 text-[12.5px] text-zinc-500">

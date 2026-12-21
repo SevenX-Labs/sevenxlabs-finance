@@ -178,7 +178,7 @@ export function IncomeInvoices({
                 {kpi.label}
               </span>
             </div>
-            <div className="mt-2.5 font-mono text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums text-zinc-950">
+            <div className="mt-2.5 font-mono text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-zinc-950 sm:text-[26px]">
               {kpi.value}
             </div>
             <div className="mt-1.5 text-[12px] text-zinc-500">{kpi.sub}</div>
@@ -224,8 +224,8 @@ export function IncomeInvoices({
           </div>
         </div>
 
-        {/* Table */}
-        <div className="mt-4 overflow-x-auto">
+        {/* Desktop Table */}
+        <div className="mt-4 hidden overflow-x-auto md:block">
           <table className="w-full min-w-[920px] border-collapse text-left">
             <thead>
               <tr className="border-b border-zinc-200/80 font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-500">
@@ -307,6 +307,83 @@ export function IncomeInvoices({
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile Card View */}
+        <div className="mt-4 space-y-3 md:hidden">
+          {filtered.length > 0 ? (
+            filtered.map((inv) => (
+              <div
+                key={inv.id}
+                className="rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-semibold text-zinc-900">
+                      {inv.client}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[11.5px] text-zinc-500">
+                      {inv.invoiceNumber} · {formatIsoDate(inv.issuedAt, inv.date)}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="font-mono text-[15px] font-bold text-zinc-950 tabular-nums">
+                      {formatINR(inv.amount)}
+                    </div>
+                    <div className="mt-1">
+                      <StatusBadge status={inv.status} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-1.5 border-t border-zinc-200/70 pt-3">
+                  <div className="text-[12.5px] text-zinc-600">
+                    {inv.description}
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-zinc-500">
+                    <span>Due: {formatIsoDate(inv.dueAt ?? inv.issuedAt, inv.date)}</span>
+                    <span>
+                      Received:{" "}
+                      {inv.paidAt ? (
+                        <span className="font-semibold text-emerald-700">
+                          {formatIsoDate(inv.paidAt)}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                {inv.status === "Unpaid" && (
+                  <div className="mt-3 flex items-center gap-2 border-t border-zinc-200/70 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => onMarkPaid(inv.id)}
+                      className="flex-1 rounded-lg bg-zinc-950 py-2.5 text-center text-[13px] font-semibold text-white active:bg-zinc-800"
+                    >
+                      Mark Paid
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyReminder(inv)}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 active:bg-zinc-100"
+                    >
+                      {copiedId === inv.id ? (
+                        <Check className="h-4 w-4 text-emerald-600" />
+                      ) : (
+                        <MessageSquare className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          ) : (
+            <div className="py-8 text-center text-[13.5px] text-zinc-500">
+              No invoices match your search.
+            </div>
+          )}
         </div>
       </Card>
 
