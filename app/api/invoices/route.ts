@@ -89,7 +89,13 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("GET /api/invoices failed:", error);
     return NextResponse.json(
-      { error: "Failed to load invoices" },
+      {
+        error: "Failed to load invoices",
+        detail:
+          process.env.NODE_ENV !== "production" && error instanceof Error
+            ? error.message
+            : undefined,
+      },
       { status: 500 }
     );
   }
