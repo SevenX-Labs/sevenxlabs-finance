@@ -64,11 +64,11 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
     <div className="space-y-4">
       <header className="flex flex-col justify-between gap-4 pb-2 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#09090B]">
-            P&L Reports
+          <h1 className="text-[26px] font-bold tracking-[-0.03em] text-zinc-950">
+            Profit &amp; Loss Report
           </h1>
-          <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-            Simple profit & cash summary for H2 2026
+          <p className="mt-1 text-[14px] text-zinc-500">
+            Clear breakdown of income, expenses, net profit, and net profit margin
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -97,8 +97,8 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
           <span className="text-[12.5px] font-medium text-[#09090B]">
             Hide ₹27,000 Mobile Purchase
           </span>
-          <span className="ml-2 text-[11px] text-[#A1A1AA]">
-            Shows recurring profit margin
+          <span className="ml-2 text-[12px] text-zinc-500">
+            Shows regular net profit margin without this one-time asset
           </span>
         </div>
         <button
@@ -120,28 +120,28 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Profit Summary */}
         <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-[#09090B]">
-            Profit Summary
+          <h2 className="text-[15px] font-semibold text-zinc-900">
+            Net Profit &amp; Margin
           </h2>
-          <p className="mt-0.5 text-[11px] text-[#A1A1AA]">
-            Revenue minus business costs
+          <p className="mt-0.5 text-[12.5px] text-zinc-500">
+            Total income minus business expenses
           </p>
 
           <div className="mt-5 space-y-3">
-            <ReportLine label="Total Income" value={formatINR(totalIncome)} color="text-[#09090B]" />
-            <ReportLine label="Business Costs" value={`− ${formatINR(totalBizCosts)}`} color="text-[#71717A]" indent />
+            <ReportLine label="Total Income" value={formatINR(totalIncome)} color="text-[#16A34A]" />
+            <ReportLine label="Business Expenses" value={`− ${formatINR(totalBizCosts)}`} color="text-[#DC2626]" indent />
             {!hideAssets && assetTotal > 0 && (
-              <div className="pl-4 text-[11px] text-[#A1A1AA]">
-                Includes ₹{(assetTotal / 1000).toFixed(0)}k asset purchase
+              <div className="pl-4 text-[12px] text-zinc-500">
+                Includes ₹{(assetTotal / 1000).toFixed(0)}k one-time asset purchase
               </div>
             )}
             <div className="border-t border-[#E4E4E7] pt-3">
               <div className="flex items-baseline justify-between">
-                <span className="text-[13px] font-semibold text-[#09090B]">
-                  True Business Profit
+                <span className="text-[14px] font-semibold text-[#09090B]">
+                  Net Profit
                 </span>
                 <div className="text-right">
-                  <span className="font-mono text-[20px] font-bold text-[#09090B] tabular-nums">
+                  <span className={`font-mono text-[20px] font-bold tabular-nums ${businessProfit >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"}`}>
                     {formatINR(businessProfit)}
                   </span>
                   <span className="ml-2 font-mono text-[12px] text-[#71717A] tabular-nums">
@@ -155,23 +155,23 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
 
         {/* Cash Summary */}
         <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-[#09090B]">
-            Bank Cash Summary
+          <h2 className="text-[15px] font-semibold text-zinc-900">
+            Cash in Bank
           </h2>
-          <p className="mt-0.5 text-[11px] text-[#A1A1AA]">
-            Actual money in and out of the bank
+          <p className="mt-0.5 text-[12.5px] text-zinc-500">
+            Actual cash received minus all expenses
           </p>
 
           <div className="mt-5 space-y-3">
-            <ReportLine label="Cash Received" value={formatINR(cashReceived)} color="text-[#09090B]" />
-            <ReportLine label="Business Costs" value={`− ${formatINR(totalBizCosts)}`} color="text-[#71717A]" indent />
-            <ReportLine label="Personal Withdrawals" value={`− ${formatINR(personalTotal)}`} color="text-[#71717A]" indent />
+            <ReportLine label="Income Received" value={formatINR(cashReceived)} color="text-[#16A34A]" />
+            <ReportLine label="Business Expenses" value={`− ${formatINR(totalBizCosts)}`} color="text-[#DC2626]" indent />
+            <ReportLine label="Personal Expenses" value={`− ${formatINR(personalTotal)}`} color="text-[#DC2626]" indent />
             <div className="border-t border-[#E4E4E7] pt-3">
               <div className="flex items-baseline justify-between">
                 <span className="text-[13px] font-semibold text-[#09090B]">
                   Cash Left in Bank
                 </span>
-                <span className="font-mono text-[20px] font-bold tabular-nums text-[#09090B]">
+                <span className={`font-mono text-[20px] font-bold tabular-nums ${cashLeft >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"}`}>
                   {formatINR(cashLeft)}
                 </span>
               </div>
@@ -182,61 +182,61 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
 
       {/* Detailed breakdown */}
       <Card className="p-5">
-        <h2 className="text-[13px] font-semibold text-[#09090B]">
-          Line-by-Line Breakdown
+        <h2 className="text-[15px] font-semibold text-zinc-900">
+          Detailed Breakdown
         </h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[500px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-[#E4E4E7] font-mono text-[10px] font-medium tracking-[0.08em] text-[#A1A1AA]">
-                <th className="py-3 pr-4">LINE ITEM</th>
+              <tr className="border-b border-[#E4E4E7] font-mono text-[11px] font-medium tracking-[0.08em] text-zinc-500">
+                <th className="py-3 pr-4">ITEM</th>
                 <th className="py-3 text-right">AMOUNT (₹)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F4F4F5] text-[12px]">
+            <tbody className="divide-y divide-[#F4F4F5] text-[13.5px]">
               <tr className="hover:bg-[#FAFAFA]">
-                <td className="py-3 pr-4 font-medium text-[#09090B]">Total Income (Billed)</td>
-                <td className="py-3 text-right font-mono font-medium text-[#09090B] tabular-nums">
+                <td className="py-3 pr-4 font-medium text-[#16A34A]">Total Income</td>
+                <td className="py-3 text-right font-mono font-medium text-[#16A34A] tabular-nums">
                   {formatINR(totalIncome)}
                 </td>
               </tr>
               <tr className="hover:bg-[#FAFAFA]">
-                <td className="py-3 pr-4 text-[#52525B]">Cash Received</td>
+                <td className="py-3 pr-4 text-[#52525B]">Income Received</td>
                 <td className="py-3 text-right font-mono font-medium text-[#09090B] tabular-nums">
                   {formatINR(cashReceived)}
                 </td>
               </tr>
               <tr className="hover:bg-[#FAFAFA]">
-                <td className="py-3 pr-4 text-[#52525B]">Outstanding (Unpaid)</td>
-                <td className="py-3 text-right font-mono font-medium text-[#71717A] tabular-nums">
+                <td className="py-3 pr-4 text-[#52525B]">Receivables (Pending)</td>
+                <td className="py-3 text-right font-mono font-medium text-[#D97706] tabular-nums">
                   {formatINR(totalIncome - cashReceived)}
                 </td>
               </tr>
               <tr className="hover:bg-[#FAFAFA]">
-                <td className="py-3 pr-4 text-[#52525B]">Business Running Costs</td>
-                <td className="py-3 text-right font-mono font-medium text-[#71717A] tabular-nums">
+                <td className="py-3 pr-4 text-[#52525B]">Business Expenses</td>
+                <td className="py-3 text-right font-mono font-medium text-[#DC2626] tabular-nums">
                   − {formatINR(nonAssetBizTotal)}
                 </td>
               </tr>
               {!hideAssets && assetTotal > 0 && (
                 <tr className="hover:bg-[#FAFAFA]">
                   <td className="py-3 pr-4 text-[#52525B]">Asset Purchases</td>
-                  <td className="py-3 text-right font-mono font-medium text-[#71717A] tabular-nums">
+                  <td className="py-3 text-right font-mono font-medium text-[#DC2626] tabular-nums">
                     − {formatINR(assetTotal)}
                   </td>
                 </tr>
               )}
               <tr className="hover:bg-[#FAFAFA]">
-                <td className="py-3 pr-4 text-[#52525B]">Personal Withdrawals</td>
-                <td className="py-3 text-right font-mono font-medium text-[#71717A] tabular-nums">
+                <td className="py-3 pr-4 text-[#52525B]">Personal Expenses</td>
+                <td className="py-3 text-right font-mono font-medium text-[#DC2626] tabular-nums">
                   − {formatINR(personalTotal)}
                 </td>
               </tr>
-              <tr className="border-t border-[#E4E4E7] bg-[#FAFAFA]">
+              <tr className="border-t border-[#E4E4E7] bg-[#F0FDF4]">
                 <td className="py-3.5 pr-4 font-semibold text-[#09090B]">
-                  Business Profit
+                  Net Profit ({formatPercent(profitMargin)} margin)
                 </td>
-                <td className="py-3.5 text-right font-mono text-[14px] font-bold text-[#09090B] tabular-nums">
+                <td className={`py-3.5 text-right font-mono text-[14px] font-bold tabular-nums ${businessProfit >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"}`}>
                   {formatINR(businessProfit)}
                 </td>
               </tr>
@@ -244,7 +244,7 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
                 <td className="py-3.5 pr-4 font-semibold text-[#09090B]">
                   Cash Left in Bank
                 </td>
-                <td className="py-3.5 text-right font-mono text-[14px] font-bold tabular-nums text-[#09090B]">
+                <td className={`py-3.5 text-right font-mono text-[14px] font-bold tabular-nums ${cashLeft >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"}`}>
                   {formatINR(cashLeft)}
                 </td>
               </tr>

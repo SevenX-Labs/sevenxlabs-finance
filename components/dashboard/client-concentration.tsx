@@ -1,53 +1,84 @@
+"use client";
+
+import { useState } from "react";
 import type { ClientShare } from "@/types/finance";
-import { formatPercent } from "@/lib/format";
+import { formatINR, formatPercent } from "@/lib/format";
 import { Card, CardHeader } from "@/components/ui/card";
 
 interface ClientConcentrationProps {
   clients: ClientShare[];
 }
 
-const BW_SHADES = ["#09090B", "#52525B", "#A1A1AA", "#D4D4D8"];
+const CLIENT_COLORS = ["#09090B", "#3B82F6", "#8B5CF6", "#10B981"];
 
 export function ClientConcentration({ clients }: ClientConcentrationProps) {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const totalRevenue = clients.reduce((sum, c) => sum + c.revenue, 0);
+
   return (
-    <Card className="flex flex-col justify-between p-5">
+    <Card hover className="flex flex-col justify-between p-6">
       <div>
-        <CardHeader title="Client Concentration" subtitle="Revenue by client" />
+        <CardHeader
+          title="Top Clients"
+          subtitle={`Income share by client · ${formatINR(totalRevenue)} total`}
+        />
 
         {/* Stacked horizontal bar */}
-        <div className="mt-5 flex h-2.5 w-full overflow-hidden rounded-full bg-[#F4F4F5]">
-          {clients.map((client, i) => (
-            <div
-              key={client.id}
-              title={`${client.name}: ${formatPercent(client.percentage)}`}
-              style={{
-                width: `${client.percentage}%`,
-                backgroundColor: BW_SHADES[i % BW_SHADES.length],
-              }}
-              className="h-full transition-opacity hover:opacity-85"
-            />
-          ))}
+        <div className="mt-5 flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100 p-0.5">
+          {clients.map((client, i) => {
+            const color = CLIENT_COLORS[i % CLIENT_COLORS.length];
+            const isDimmed = hoveredId !== null && hoveredId !== client.id;
+            return (
+              <div
+                key={client.id}
+                onMouseEnter={() => setHoveredId(client.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                title={`${client.name}: ${formatPercent(client.percentage)} (${formatINR(client.revenue)})`}
+                style={{
+                  width: `${client.percentage}%`,
+                  backgroundColor: color,
+                }}
+                className={`h-full cursor-pointer rounded-full transition-all duration-200 ${
+                  isDimmed ? "opacity-30" : "opacity-100"
+                }`}
+              />
+            );
+          })}
         </div>
 
         {/* Client list */}
-        <ul className="mt-5 space-y-3">
-          {clients.map((client, i) => (
-            <li
-              key={client.id}
-              className="flex items-center justify-between text-[12px]"
-            >
-              <span className="flex items-center gap-2.5 text-[#52525B]">
-                <span
-                  className="h-2 w-2 rounded-[2px]"
-                  style={{ backgroundColor: BW_SHADES[i % BW_SHADES.length] }}
-                />
-                {client.name}
-              </span>
-              <span className="font-mono text-[12px] font-medium text-[#09090B] tabular-nums">
-                {formatPercent(client.percentage)}
-              </span>
-            </li>
-          ))}
+        <ul className="mt-5 space-y-2">
+          {clients.map((client, i) => {
+            const color = CLIENT_COLORS[i % CLIENT_COLORS.length];
+            const isHovered = hoveredId === client.id;
+            const isDimmed = hoveredId !== null && !isHovered;
+            return (
+              <li
+                key={client.id}
+                onMouseEnter={() => setHoveredId(client.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                className={`flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] transition-all duration-150 ${
+                  isHovered ? "bg-zinc-100/90" : "hover:bg-zinc-50"
+                } ${isDimmed ? "opacity-45" : "opacity-100"}`}
+              >
+                <span className="flex items-center gap-2.5 font-medium text-zinc-800">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: color }}
+                  />
+                  {client.name}
+                </span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-[12.5px] text-zinc-500 tabular-nums">
+                    {formatINR(client.revenue)}
+                  </span>
+                  <span className="min-w-[46px] text-right font-mono text-[13.5px] font-bold text-zinc-950 tabular-nums">
+                    {formatPercent(client.percentage)}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </Card>

@@ -59,19 +59,19 @@ export function IncomeInvoices({
       {/* Header */}
       <header className="flex flex-col justify-between gap-4 pb-2 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#09090B]">
+          <h1 className="text-[26px] font-bold tracking-[-0.03em] text-zinc-950">
             Income & Invoices
           </h1>
-          <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-            All invoices billed to clients
+          <p className="mt-1 text-[14px] text-zinc-500">
+            All client invoices and received income
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowNew(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#09090B] px-3.5 py-2 text-[12px] font-semibold text-white transition-opacity hover:opacity-80"
+          className="inline-flex w-fit items-center gap-2 rounded-full bg-zinc-950 px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:bg-zinc-800"
         >
-          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+          <Plus className="h-4 w-4" strokeWidth={2.5} />
           New Invoice
         </button>
       </header>
@@ -79,14 +79,17 @@ export function IncomeInvoices({
       {/* Summary strip */}
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         {[
-          { label: "TOTAL BILLED", value: formatINR(totalBilled) },
-          { label: "MONEY RECEIVED", value: formatINR(received) },
-          { label: "PENDING TO COLLECT", value: formatINR(pending) },
+          { label: "TOTAL INCOME", value: formatINR(totalBilled), dot: "bg-zinc-400" },
+          { label: "RECEIVED", value: formatINR(received), dot: "bg-emerald-500" },
+          { label: "RECEIVABLES", value: formatINR(pending), dot: "bg-amber-500" },
         ].map((kpi) => (
-          <Card key={kpi.label} className="px-4 py-4">
-            <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#A1A1AA]">
-              {kpi.label}
-            </span>
+          <Card key={kpi.label} hover className="px-4 py-4">
+            <div className="flex items-center gap-2">
+              <span className={`h-1.5 w-1.5 rounded-full ${kpi.dot}`} />
+              <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#A1A1AA]">
+                {kpi.label}
+              </span>
+            </div>
             <div className="mt-2.5 font-mono text-[22px] font-bold tracking-[-0.02em] tabular-nums text-[#09090B]">
               {kpi.value}
             </div>
@@ -102,7 +105,7 @@ export function IncomeInvoices({
               [
                 { key: "all", label: `All (${invoices.length})` },
                 { key: "paid", label: `Paid (${paidCount})` },
-                { key: "unpaid", label: `Unpaid (${unpaidCount})` },
+                { key: "unpaid", label: `Pending (${unpaidCount})` },
               ] as const
             ).map((tab) => (
               <button
@@ -137,13 +140,13 @@ export function IncomeInvoices({
           <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[#E4E4E7] font-mono text-[10px] font-medium tracking-[0.08em] text-[#A1A1AA]">
-                <th className="py-3 pr-4">INVOICE ID</th>
+                <th className="py-3 pr-4">INVOICE</th>
                 <th className="py-3 pr-4">DATE</th>
                 <th className="py-3 pr-4">CLIENT</th>
                 <th className="py-3 pr-4">WORK DONE</th>
                 <th className="py-3 pr-4 text-right">AMOUNT (₹)</th>
                 <th className="py-3 pr-4 text-center">STATUS</th>
-                <th className="py-3 text-right">ACTIONS</th>
+                <th className="py-3 text-right">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F4F4F5] text-[12px]">
@@ -246,11 +249,11 @@ function NewInvoiceSlideOver({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-md flex-col border-l border-[#E4E4E7] bg-white shadow-2xl">
+    <div className="animate-overlay-in fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-sm">
+      <div className="animate-slide-in-right flex h-full w-full max-w-md flex-col border-l border-[#F4F4F5] bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#E4E4E7] px-6 py-5">
           <div>
-            <h3 className="text-[15px] font-semibold text-[#09090B]">
+            <h3 className="text-[16px] font-bold text-zinc-950">
               New Invoice
             </h3>
             <p className="mt-0.5 font-mono text-[11.5px] text-[#A1A1AA]">

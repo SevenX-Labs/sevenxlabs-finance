@@ -7,15 +7,17 @@ interface StatusBadgeProps {
 export function StatusBadge({ status }: StatusBadgeProps) {
   if (status === "Paid") {
     return (
-      <span className="inline-flex items-center rounded-md border border-[#E4E4E7] bg-[#F4F4F5] px-2.5 py-0.5 text-[11px] font-medium text-[#09090B]">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-[12px] font-semibold text-emerald-700">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
         Paid
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center rounded-md border border-dashed border-[#A1A1AA] bg-transparent px-2.5 py-0.5 text-[11px] font-medium text-[#71717A]">
-      Unpaid
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1 text-[12px] font-semibold text-amber-700">
+      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+      Pending
     </span>
   );
 }

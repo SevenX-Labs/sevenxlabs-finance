@@ -11,69 +11,102 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
   const maxMonths = 6;
   const clampedRatio = Math.min(months / maxMonths, 1);
 
-  const radius = 58;
+  const radius = 66;
   const arcLength = Math.PI * radius;
-  const fillLength = Math.max(clampedRatio * arcLength, months > 0 ? 18 : 0);
+  const fillLength = Math.max(clampedRatio * arcLength, months > 0 ? 22 : 0);
+
+  const status =
+    months >= 3
+      ? {
+          label: "Healthy",
+          color: "#059669",
+          pill: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+        }
+      : months >= 1
+        ? {
+            label: "Caution",
+            color: "#D97706",
+            pill: "bg-amber-50 text-amber-700 border-amber-200/80",
+          }
+        : {
+            label: "Low Runway",
+            color: "#E11D48",
+            pill: "bg-rose-50 text-rose-700 border-rose-200/80",
+          };
 
   return (
-    <Card className="flex flex-col justify-between p-5">
-      <CardHeader title="Cash Runway" subtitle="Months of operating burn" />
+    <Card hover className="flex flex-col justify-between p-6">
+      <CardHeader
+        title="Cash Runway"
+        subtitle="How long cash lasts with no new income"
+        action={
+          <span
+            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold ${status.pill}`}
+          >
+            {status.label}
+          </span>
+        }
+      />
 
-      <div className="my-4 flex flex-col items-center">
-        <div className="relative h-[86px] w-[156px]">
+      <div className="my-5 flex flex-col items-center">
+        <div className="relative h-[106px] w-[184px]">
           <svg
-            viewBox="0 0 156 86"
+            viewBox="0 0 184 106"
             className="h-full w-full overflow-visible"
             aria-label="Cash runway semi-circular gauge"
           >
-            {/* Background track */}
             <path
-              d="M 20 76 A 58 58 0 0 1 136 76"
+              d="M 26 92 A 66 66 0 0 1 158 92"
               fill="none"
               stroke="#F4F4F5"
-              strokeWidth="10"
+              strokeWidth="12"
               strokeLinecap="round"
             />
-            {/* Active arc */}
             <path
-              d="M 20 76 A 58 58 0 0 1 136 76"
+              d="M 26 92 A 66 66 0 0 1 158 92"
               fill="none"
-              stroke="#09090B"
-              strokeWidth="10"
+              stroke={status.color}
+              strokeWidth="12"
               strokeLinecap="round"
               strokeDasharray={`${fillLength} ${arcLength}`}
+              className="transition-all duration-700 ease-out"
             />
           </svg>
-          <div className="absolute right-0 bottom-1 left-0 flex flex-col items-center text-center">
-            <span className="font-mono text-[22px] font-bold leading-none text-[#09090B]">
+          <div className="absolute right-0 bottom-2 left-0 flex flex-col items-center text-center">
+            <span className="animate-number-in font-mono text-[32px] font-bold leading-none tracking-[-0.03em] text-zinc-950">
               {months.toFixed(1)}
             </span>
-            <span className="mt-1 text-[10px] text-[#A1A1AA]">months</span>
+            <span className="mt-1.5 text-[12px] font-medium text-zinc-500">
+              months
+            </span>
           </div>
         </div>
       </div>
 
       <div>
-        <div className="flex items-end justify-between border-t border-[#E4E4E7] pt-3">
-          <div>
-            <div className="font-mono text-[9.5px] tracking-[0.08em] text-[#A1A1AA]">
-              CURRENT
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/80 px-3.5 py-2.5">
+            <div className="font-mono text-[10.5px] font-semibold tracking-[0.06em] text-zinc-500">
+              CURRENT CASH
             </div>
-            <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums text-[#09090B]">
+            <div className="mt-1 font-mono text-[16px] font-bold tabular-nums text-zinc-950">
               {formatINR(availableCash)}
             </div>
           </div>
-          <div className="text-right">
-            <div className="font-mono text-[9.5px] tracking-[0.08em] text-[#A1A1AA]">
-              PRO-FORMA
+          <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-3.5 py-2.5 text-right">
+            <div className="font-mono text-[10.5px] font-semibold tracking-[0.06em] text-emerald-700">
+              IF ALL PAID
             </div>
-            <div className="mt-0.5 font-mono text-[13px] font-semibold text-[#09090B] tabular-nums">
+            <div className="mt-1 font-mono text-[16px] font-bold text-emerald-700 tabular-nums">
               {formatINR(PRO_FORMA_CASH)}
             </div>
           </div>
         </div>
-        <p className="mt-2.5 text-center font-mono text-[10px] text-[#A1A1AA]">
-          {formatINR(RECURRING_BURN_MONTHLY)}/mo recurring burn
+        <p className="mt-3 text-center font-mono text-[12px] text-zinc-500">
+          Avg monthly expense:{" "}
+          <span className="font-semibold text-zinc-800">
+            {formatINR(RECURRING_BURN_MONTHLY)}/mo
+          </span>
         </p>
       </div>
     </Card>

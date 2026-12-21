@@ -7,8 +7,8 @@ import type {
   Payable,
 } from "@/types/finance";
 
-export const PERIOD_LABEL = "H2 2026";
-export const DATE_RANGE_LABEL = "Jul — Dec 2026";
+export const PERIOD_LABEL = "Jul–Dec 2026";
+export const DATE_RANGE_LABEL = "July to December 2026";
 export const RECURRING_BURN_MONTHLY = 2520;
 export const PRO_FORMA_CASH = 12000;
 

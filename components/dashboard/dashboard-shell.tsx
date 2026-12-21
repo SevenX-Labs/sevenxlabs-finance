@@ -30,6 +30,7 @@ import { OutflowsBreakdown } from "@/components/dashboard/outflows-breakdown";
 import { CashRunwayGauge } from "@/components/dashboard/cash-runway-gauge";
 import { ClientConcentration } from "@/components/dashboard/client-concentration";
 import { ArAgingBuckets } from "@/components/dashboard/ar-aging-buckets";
+import { FinancialInsights } from "@/components/dashboard/financial-insights";
 import { InvoicesTable } from "@/components/dashboard/invoices-table";
 import { NewEntryModal } from "@/components/dashboard/new-entry-modal";
 import { IncomeInvoices } from "@/components/pages/income-invoices";
@@ -40,7 +41,7 @@ import { PLReports } from "@/components/pages/pl-reports";
 
 export function DashboardShell() {
   const [activeSection, setActiveSection] = useState<NavSectionId>("overview");
-  const [capexMode, setCapexMode] = useState<CapexMode>("include");
+  const capexMode: CapexMode = "include";
   const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
   const [expenses, setExpenses] = useState<ExpenseCategory[]>(
     INITIAL_EXPENSE_CATEGORIES
@@ -59,6 +60,27 @@ export function DashboardShell() {
   );
 
   const agingBuckets = useMemo(() => computeAgingBuckets(invoices), [invoices]);
+
+  const overdueInvoiceCount = useMemo(
+    () =>
+      invoices.filter(
+        (inv) => inv.status === "Unpaid" && inv.daysOutstanding >= 30
+      ).length,
+    [invoices]
+  );
+
+  const upcomingPayablesTotal = useMemo(
+    () =>
+      payables
+        .filter((p) => p.status === "Upcoming")
+        .reduce((sum, p) => sum + p.amount, 0),
+    [payables]
+  );
+
+  const upcomingPayablesCount = useMemo(
+    () => payables.filter((p) => p.status === "Upcoming").length,
+    [payables]
+  );
 
   const handleMarkPaid = (invoiceId: string) => {
     setInvoices((prev) =>
@@ -146,23 +168,30 @@ export function DashboardShell() {
       default:
         return (
           <>
-            <Header
-              capexMode={capexMode}
-              onChangeCapexMode={setCapexMode}
-              onOpenNewEntry={() => setIsModalOpen(true)}
+            <Header onOpenNewEntry={() => setIsModalOpen(true)} />
+
+            <KpiGrid metrics={kpis} onNavigate={setActiveSection} />
+
+            <FinancialInsights
+              metrics={kpis}
+              overdueInvoiceCount={overdueInvoiceCount}
+              payablesTotal={upcomingPayablesTotal}
+              payablesCount={upcomingPayablesCount}
+              onNavigate={setActiveSection}
             />
 
-            <KpiGrid metrics={kpis} />
-
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.58fr_1fr]">
+            <section className="grid grid-cols-1 gap-5 lg:grid-cols-[1.58fr_1fr]">
               <CashFlowChart data={MONTHLY_CASH_FLOW} />
               <OutflowsBreakdown summary={outflowSummary} />
             </section>
 
-            <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
               <CashRunwayGauge availableCash={kpis.availableCash} />
               <ClientConcentration clients={CLIENT_CONCENTRATION} />
-              <ArAgingBuckets buckets={agingBuckets} />
+              <ArAgingBuckets
+                buckets={agingBuckets}
+                onNavigate={setActiveSection}
+              />
             </section>
 
             <InvoicesTable invoices={invoices} onMarkPaid={handleMarkPaid} />
@@ -172,14 +201,15 @@ export function DashboardShell() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#09090B]">
+    <div className="flex min-h-screen flex-col text-[#09090B]">
       <TopNavbar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
+        invoices={invoices}
       />
 
-      <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-[1260px] space-y-4">
+      <main className="flex-1 overflow-x-hidden px-4 py-7 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1360px] space-y-5">
           {renderContent()}
         </div>
       </main>

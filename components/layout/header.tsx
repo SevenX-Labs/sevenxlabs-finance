@@ -1,67 +1,31 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import type { CapexMode } from "@/types/finance";
 
 interface HeaderProps {
-  capexMode: CapexMode;
-  onChangeCapexMode: (mode: CapexMode) => void;
   onOpenNewEntry: () => void;
 }
 
-export function Header({
-  capexMode,
-  onChangeCapexMode,
-  onOpenNewEntry,
-}: HeaderProps) {
+export function Header({ onOpenNewEntry }: HeaderProps) {
   return (
-    <header className="flex flex-col justify-between gap-4 pb-6 sm:flex-row sm:items-center">
+    <header className="flex flex-col justify-between gap-4 pb-2 sm:flex-row sm:items-center">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#09090B]">
-          CFO Overview
+        <h1 className="text-[28px] font-bold tracking-[-0.03em] text-zinc-950 sm:text-[30px]">
+          Financial Overview
         </h1>
-        <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-          SevenX Labs · Executive Finance
+        <p className="mt-1 text-[14px] text-zinc-500">
+          SevenX Labs · Track income, expenses, net profit, and cash flow
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Segmented Capex Toggle */}
-        <div className="inline-flex items-center rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-0.5">
-          <button
-            type="button"
-            onClick={() => onChangeCapexMode("include")}
-            className={`rounded-md px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
-              capexMode === "include"
-                ? "bg-[#09090B] text-white"
-                : "text-[#71717A] hover:text-[#09090B]"
-            }`}
-          >
-            Include Capex
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeCapexMode("exclude")}
-            className={`rounded-md px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
-              capexMode === "exclude"
-                ? "bg-[#09090B] text-white"
-                : "text-[#71717A] hover:text-[#09090B]"
-            }`}
-          >
-            Exclude ₹27k Mobile
-          </button>
-        </div>
-
-        {/* Primary Action */}
-        <button
-          type="button"
-          onClick={onOpenNewEntry}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#09090B] px-3.5 py-2 text-[12px] font-semibold text-white transition-opacity hover:opacity-80"
-        >
-          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-          <span>New Entry</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onOpenNewEntry}
+        className="inline-flex w-fit items-center gap-2 rounded-full bg-zinc-950 px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_4px_14px_rgba(9,9,11,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-800 active:translate-y-0"
+      >
+        <Plus className="h-4 w-4" strokeWidth={2.5} />
+        <span>New Entry</span>
+      </button>
     </header>
   );
 }

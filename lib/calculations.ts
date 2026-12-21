@@ -102,22 +102,22 @@ export function computeAgingBuckets(invoices: Invoice[]): AgingBucket[] {
   return [
     {
       id: "current",
-      label: "0 – 30 DAYS",
-      sublabel: "Current",
+      label: "0 – 30 Days",
+      sublabel: "On Time · Recent invoices",
       amount: current,
       variant: "current",
     },
     {
       id: "watch",
-      label: "31 – 60 DAYS",
-      sublabel: "Watch",
+      label: "31 – 60 Days",
+      sublabel: "Follow Up · Getting delayed",
       amount: watch,
       variant: "watch",
     },
     {
       id: "overdue",
-      label: "60+ OVERDUE",
-      sublabel: "PuretyFarm",
+      label: "60+ Days Overdue",
+      sublabel: "Action Needed · PuretyFarm",
       amount: overdue,
       variant: "overdue",
     },

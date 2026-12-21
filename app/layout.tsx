@@ -13,8 +13,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SevenX Ledger — CFO Overview",
-  description: "SevenX Labs · Executive Finance Dashboard",
+  title: "SevenX Finance — Business Overview",
+  description: "SevenX Labs · Income, expenses, profit, runway & receivables",
 };
 
 export default function RootLayout({
@@ -27,7 +27,7 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-white font-sans text-[#09090B] antialiased">
+      <body className="dashboard-canvas min-h-full font-sans text-[#09090B] antialiased">
         {children}
       </body>
     </html>

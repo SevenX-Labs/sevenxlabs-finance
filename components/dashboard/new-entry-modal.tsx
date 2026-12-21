@@ -33,10 +33,10 @@ export function NewEntryModal({
 
     onSubmit({
       kind,
-      title: title.trim() || (kind === "invoice" ? "Consulting" : "Misc"),
+      title: title.trim() || (kind === "invoice" ? "Work done" : "Other cost"),
       clientOrCategory:
         clientOrCategory.trim() ||
-        (kind === "invoice" ? "New Client" : "General"),
+        (kind === "invoice" ? "New Customer" : "General"),
       amount: numericAmount,
       status,
       expenseType,
@@ -49,57 +49,57 @@ export function NewEntryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-[#E4E4E7] bg-white p-6 shadow-2xl">
+    <div className="animate-overlay-in fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-xs">
+      <div className="animate-scale-in w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-[15px] font-semibold text-[#09090B]">
-              New Ledger Entry
+            <h3 className="text-[17px] font-bold text-zinc-950">
+              New Entry
             </h3>
-            <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-              Add an invoice or record an outflow.
+            <p className="mt-0.5 text-[13px] text-zinc-500">
+              Add client income or record a business/personal expense.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#A1A1AA] hover:bg-[#F4F4F5] hover:text-[#09090B]"
-            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+            aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Kind switch */}
-        <div className="mt-4 grid grid-cols-2 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-0.5">
+        <div className="mt-5 grid grid-cols-2 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1">
           <button
             type="button"
             onClick={() => setKind("invoice")}
-            className={`rounded-md py-1.5 text-[12px] font-medium transition-colors ${
+            className={`rounded-full py-2 text-[13px] font-medium transition-all ${
               kind === "invoice"
-                ? "bg-[#09090B] text-white"
-                : "text-[#71717A] hover:text-[#09090B]"
+                ? "bg-zinc-950 text-white shadow-sm"
+                : "text-zinc-600 hover:text-zinc-950"
             }`}
           >
-            Invoice
+            Income (Invoice)
           </button>
           <button
             type="button"
             onClick={() => setKind("expense")}
-            className={`rounded-md py-1.5 text-[12px] font-medium transition-colors ${
+            className={`rounded-full py-2 text-[13px] font-medium transition-all ${
               kind === "expense"
-                ? "bg-[#09090B] text-white"
-                : "text-[#71717A] hover:text-[#09090B]"
+                ? "bg-zinc-950 text-white shadow-sm"
+                : "text-zinc-600 hover:text-zinc-950"
             }`}
           >
-            Expense / Draw
+            Expense
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#52525B]">
-              {kind === "invoice" ? "Client Name" : "Category"}
+            <label className="mb-1.5 block text-[13px] font-medium text-zinc-700">
+              {kind === "invoice" ? "Client Name" : "Expense Name"}
             </label>
             <input
               type="text"
@@ -107,14 +107,14 @@ export function NewEntryModal({
               value={clientOrCategory}
               onChange={(e) => setClientOrCategory(e.target.value)}
               placeholder={
-                kind === "invoice" ? "e.g. PuretyFarm" : "e.g. Cloud Hosting"
+                kind === "invoice" ? "e.g. PuretyFarm" : "e.g. Internet bill"
               }
-              className="w-full rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-[12.5px] text-[#09090B] placeholder:text-[#D4D4D8] focus:border-[#09090B] focus:outline-none"
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[14px] text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#52525B]">
+            <label className="mb-1.5 block text-[13px] font-medium text-zinc-700">
               Description
             </label>
             <input
@@ -123,16 +123,16 @@ export function NewEntryModal({
               onChange={(e) => setTitle(e.target.value)}
               placeholder={
                 kind === "invoice"
-                  ? "e.g. Web Development"
-                  : "e.g. Monthly server bill"
+                  ? "e.g. Made their website"
+                  : "e.g. Monthly Wi-Fi"
               }
-              className="w-full rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-[12.5px] text-[#09090B] placeholder:text-[#D4D4D8] focus:border-[#09090B] focus:outline-none"
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[14px] text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#52525B]">
+              <label className="mb-1.5 block text-[13px] font-medium text-zinc-700">
                 Amount (₹)
               </label>
               <input
@@ -142,27 +142,27 @@ export function NewEntryModal({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="5000"
-                className="w-full rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 font-mono text-[12.5px] text-[#09090B] placeholder:text-[#D4D4D8] focus:border-[#09090B] focus:outline-none"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 font-mono text-[14px] text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none"
               />
             </div>
 
             {kind === "invoice" ? (
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#52525B]">
+                <label className="mb-1.5 block text-[13px] font-medium text-zinc-700">
                   Status
                 </label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as InvoiceStatus)}
-                  className="w-full rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-[12.5px] text-[#09090B] focus:border-[#09090B] focus:outline-none"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[14px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
                 >
-                  <option value="Unpaid">Unpaid</option>
+                  <option value="Unpaid">Pending</option>
                   <option value="Paid">Paid</option>
                 </select>
               </div>
             ) : (
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#52525B]">
+                <label className="mb-1.5 block text-[13px] font-medium text-zinc-700">
                   Type
                 </label>
                 <select
@@ -170,28 +170,28 @@ export function NewEntryModal({
                   onChange={(e) =>
                     setExpenseType(e.target.value as "business" | "personal")
                   }
-                  className="w-full rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 text-[12.5px] text-[#09090B] focus:border-[#09090B] focus:outline-none"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[14px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
                 >
-                  <option value="business">Business Ops</option>
-                  <option value="personal">Personal Draw</option>
+                  <option value="business">Business Expense</option>
+                  <option value="personal">Personal Expense</option>
                 </select>
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-[#E4E4E7] px-3.5 py-2 text-[12px] font-medium text-[#71717A] hover:bg-[#F4F4F5]"
+              className="rounded-full border border-zinc-200 px-4 py-2.5 text-[13px] font-medium text-zinc-600 hover:bg-zinc-100"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#09090B] px-4 py-2 text-[12px] font-semibold text-white hover:opacity-80"
+              className="rounded-full bg-zinc-950 px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-zinc-800"
             >
-              Add Entry
+              Save
             </button>
           </div>
         </form>

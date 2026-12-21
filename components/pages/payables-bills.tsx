@@ -19,36 +19,46 @@ export function PayablesBills({ payables, onMarkPaid }: PayablesBillsProps) {
   return (
     <div className="space-y-4">
       <header className="pb-2">
-        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#09090B]">
-          Payables & Bills
+        <h1 className="text-[26px] font-bold tracking-[-0.03em] text-zinc-950">
+          Payables
         </h1>
-        <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-          Upcoming & recurring costs SevenX Labs needs to pay
+        <p className="mt-1 text-[14px] text-zinc-500">
+          Upcoming bills and recurring costs your business needs to pay
         </p>
       </header>
 
+      <div className="rounded-xl border border-blue-200/80 bg-blue-50/60 px-4 py-3 text-[13px] text-blue-900">
+        <span className="font-semibold">What are Payables?</span> Money your business owes to vendors, software tools, or services. Tracking payables helps you avoid late fees and plan your cash runway.
+      </div>
+
       {/* Summary */}
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        <Card className="px-4 py-4">
-          <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#A1A1AA]">
-            UPCOMING TO PAY
-          </span>
+        <Card hover className="px-4 py-4">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#D97706]" />
+            <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#A1A1AA]">
+              UPCOMING PAYABLES
+            </span>
+          </div>
           <div className="mt-2.5 font-mono text-[22px] font-bold tracking-[-0.02em] tabular-nums text-[#09090B]">
             {formatINR(upcomingTotal)}
           </div>
           <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
-            {upcoming.length} bill{upcoming.length !== 1 ? "s" : ""} pending
+            {upcoming.length} bill{upcoming.length !== 1 ? "s" : ""} due soon
           </p>
         </Card>
-        <Card className="px-4 py-4">
-          <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#A1A1AA]">
-            ALREADY PAID
-          </span>
+        <Card hover className="px-4 py-4">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
+            <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#A1A1AA]">
+              ALREADY PAID
+            </span>
+          </div>
           <div className="mt-2.5 font-mono text-[22px] font-bold tracking-[-0.02em] tabular-nums text-[#09090B]">
             {formatINR(paidTotal)}
           </div>
           <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
-            {paid.length} bill{paid.length !== 1 ? "s" : ""} cleared
+            {paid.length} bill{paid.length !== 1 ? "s" : ""} paid
           </p>
         </Card>
       </section>
@@ -62,10 +72,10 @@ export function PayablesBills({ payables, onMarkPaid }: PayablesBillsProps) {
                 <th className="py-3 pr-4">BILL NAME</th>
                 <th className="py-3 pr-4">CATEGORY</th>
                 <th className="py-3 pr-4">DUE DATE</th>
-                <th className="py-3 pr-4">REPEAT</th>
+                <th className="py-3 pr-4">FREQUENCY</th>
                 <th className="py-3 pr-4 text-right">AMOUNT (₹)</th>
                 <th className="py-3 pr-4 text-center">STATUS</th>
-                <th className="py-3 text-right">ACTIONS</th>
+                <th className="py-3 text-right">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F4F4F5] text-[12px]">

@@ -69,25 +69,32 @@ export function ReceivablesAging({
   return (
     <div className="space-y-4">
       <header className="pb-2">
-        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#09090B]">
-          Receivables & Aging
+        <h1 className="text-[26px] font-bold tracking-[-0.03em] text-zinc-950">
+          Receivables
         </h1>
-        <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-          Pending client payments grouped by how long they{"'"}ve been outstanding
+        <p className="mt-1 text-[14px] text-zinc-500">
+          Money clients still owe you for completed work — grouped by how long it is pending
         </p>
       </header>
+
+      <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-[13px] text-amber-900">
+        <span className="font-semibold">What are Receivables?</span> Invoices you already sent that clients have not paid yet. Following up on time keeps your cash flow and runway healthy.
+      </div>
 
       {/* Aging buckets */}
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         {[
-          { label: "0–30 DAYS PENDING", amount: bucket030, style: "border-[#E4E4E7] bg-[#FAFAFA]" },
-          { label: "31–60 DAYS LATE", amount: bucket3160, style: "border-[#D4D4D8] bg-[#F4F4F5]" },
-          { label: "60+ DAYS OVERDUE", amount: bucket60plus, style: "border-[#09090B]/20 bg-[#09090B]/[0.04]" },
+          { label: "0–30 DAYS · ON TIME", amount: bucket030, style: "border-emerald-200/70 bg-emerald-50/50", dot: "bg-emerald-500" },
+          { label: "31–60 DAYS · FOLLOW UP", amount: bucket3160, style: "border-amber-200/80 bg-amber-50/60", dot: "bg-amber-500" },
+          { label: "60+ DAYS · OVERDUE", amount: bucket60plus, style: "border-rose-200/80 bg-rose-50/60", dot: "bg-rose-500" },
         ].map((b) => (
-          <Card key={b.label} className={`px-4 py-4 ${b.style}`}>
-            <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#52525B]">
-              {b.label}
-            </span>
+          <Card key={b.label} hover className={`px-4 py-4 ${b.style}`}>
+            <div className="flex items-center gap-2">
+              <span className={`h-1.5 w-1.5 rounded-full ${b.dot}`} />
+              <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#52525B]">
+                {b.label}
+              </span>
+            </div>
             <div className="mt-2.5 font-mono text-[22px] font-bold tracking-[-0.02em] tabular-nums text-[#09090B]">
               {formatINR(b.amount)}
             </div>
@@ -105,7 +112,7 @@ export function ReceivablesAging({
                   {group.client}
                 </h3>
                 <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-                  {formatINR(group.total)} pending · {group.invoices.length} unpaid invoice{group.invoices.length > 1 ? "s" : ""}
+                  {formatINR(group.total)} pending · {group.invoices.length} invoice{group.invoices.length > 1 ? "s" : ""} awaiting payment
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -139,7 +146,7 @@ export function ReceivablesAging({
                     <th className="py-2.5 pr-4">INVOICE</th>
                     <th className="py-2.5 pr-4">WORK DONE</th>
                     <th className="py-2.5 pr-4 text-right">AMOUNT</th>
-                    <th className="py-2.5 text-right">DAYS OUTSTANDING</th>
+                    <th className="py-2.5 text-right">DAYS PENDING</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F4F4F5] text-[12px]">
@@ -158,10 +165,10 @@ export function ReceivablesAging({
                         <span
                           className={`font-mono text-[11.5px] font-medium tabular-nums ${
                             inv.daysOutstanding > 60
-                              ? "text-[#09090B] font-bold"
+                              ? "font-bold text-[#DC2626]"
                               : inv.daysOutstanding > 30
-                                ? "text-[#52525B]"
-                                : "text-[#A1A1AA]"
+                                ? "text-[#D97706]"
+                                : "text-[#16A34A]"
                           }`}
                         >
                           {inv.daysOutstanding}d
@@ -178,7 +185,7 @@ export function ReceivablesAging({
         {groups.length === 0 && (
           <Card className="p-8 text-center">
             <p className="text-[13px] text-[#A1A1AA]">
-              All invoices have been paid. No pending receivables.
+              All client invoices have been paid. No pending receivables.
             </p>
           </Card>
         )}

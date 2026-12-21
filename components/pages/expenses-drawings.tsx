@@ -10,23 +10,23 @@ interface ExpensesDrawingsProps {
 }
 
 const TABS: { id: ExpenseTabId; label: string }[] = [
-  { id: "business", label: "Business Spend" },
-  { id: "assets", label: "Big Purchases / Assets" },
-  { id: "personal", label: "Personal Withdrawals" },
+  { id: "business", label: "Business Expenses" },
+  { id: "assets", label: "Asset Purchases" },
+  { id: "personal", label: "Personal Expenses" },
 ];
 
 const TYPE_BADGE: Record<ExpenseTabId, { text: string; classes: string }> = {
   business: {
     text: "Business",
-    classes: "border-[#E4E4E7] bg-[#F4F4F5] text-[#09090B]",
+    classes: "border-zinc-200 bg-zinc-100 text-zinc-900",
   },
   assets: {
     text: "Asset",
-    classes: "border-[#D4D4D8] bg-[#F4F4F5] text-[#52525B]",
+    classes: "border-zinc-300 bg-zinc-100 text-zinc-700",
   },
   personal: {
     text: "Personal",
-    classes: "border-dashed border-[#A1A1AA] bg-transparent text-[#71717A]",
+    classes: "border-dashed border-zinc-400 bg-transparent text-zinc-600",
   },
 };
 
@@ -49,20 +49,20 @@ export function ExpensesDrawings({ entries }: ExpensesDrawingsProps) {
   return (
     <div className="space-y-4">
       <header className="pb-2">
-        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#09090B]">
-          Expenses & Drawings
+        <h1 className="text-[26px] font-bold tracking-[-0.03em] text-zinc-950">
+          Expenses
         </h1>
-        <p className="mt-0.5 text-[11.5px] text-[#A1A1AA]">
-          Business costs, big purchases, and personal withdrawals
+        <p className="mt-1 text-[14px] text-zinc-500">
+          Business costs, one-time asset purchases, and personal expenses
         </p>
       </header>
 
       {/* Summary strip */}
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         {[
-          { label: "BUSINESS SPEND", value: formatINR(bizTotal) },
-          { label: "BIG PURCHASES", value: formatINR(assetTotal) },
-          { label: "PERSONAL WITHDRAWALS", value: formatINR(personalTotal) },
+          { label: "BUSINESS EXPENSES", value: formatINR(bizTotal) },
+          { label: "ASSET PURCHASES", value: formatINR(assetTotal) },
+          { label: "PERSONAL EXPENSES", value: formatINR(personalTotal) },
         ].map((kpi) => (
           <Card key={kpi.label} className="px-4 py-4">
             <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#A1A1AA]">
@@ -104,11 +104,11 @@ export function ExpensesDrawings({ entries }: ExpensesDrawingsProps) {
             <thead>
               <tr className="border-b border-[#E4E4E7] font-mono text-[10px] font-medium tracking-[0.08em] text-[#A1A1AA]">
                 <th className="py-3 pr-4">DATE</th>
-                <th className="py-3 pr-4">ITEM</th>
+                <th className="py-3 pr-4">EXPENSE</th>
                 <th className="py-3 pr-4">CATEGORY</th>
                 <th className="py-3 pr-4">TYPE</th>
                 <th className="py-3 pr-4 text-right">AMOUNT (₹)</th>
-                <th className="py-3">NOTES</th>
+                <th className="py-3">NOTE</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F4F4F5] text-[12px]">
@@ -140,7 +140,7 @@ export function ExpensesDrawings({ entries }: ExpensesDrawingsProps) {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-[12px] text-[#A1A1AA]">
-                    No entries in this category.
+                    No expenses in this category yet.
                   </td>
                 </tr>
               )}
