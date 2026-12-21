@@ -1,17 +1,24 @@
-import { PRO_FORMA_CASH, RECURRING_BURN_MONTHLY } from "@/data/mock-finance";
 import { formatINR } from "@/lib/format";
 import { Card, CardHeader } from "@/components/ui/card";
 
 interface CashRunwayGaugeProps {
   availableCash: number;
+  monthlyBurnRate: number;
+  outstandingReceivables: number;
 }
 
-export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
+export function CashRunwayGauge({
+  availableCash,
+  monthlyBurnRate,
+  outstandingReceivables,
+}: CashRunwayGaugeProps) {
   const safeCash = Math.max(availableCash, 0);
-  const dailySpend = RECURRING_BURN_MONTHLY / 30;
+  const safeMonthlyBurn = Math.max(monthlyBurnRate, 1);
+  const dailySpend = safeMonthlyBurn / 30;
   const daysLeft = Math.round(safeCash / dailySpend);
-  const months = safeCash / RECURRING_BURN_MONTHLY;
-  const proFormaMonths = PRO_FORMA_CASH / RECURRING_BURN_MONTHLY;
+  const months = safeCash / safeMonthlyBurn;
+  const proFormaCash = safeCash + Math.max(outstandingReceivables, 0);
+  const proFormaMonths = proFormaCash / safeMonthlyBurn;
 
   const showInDays = months < 1;
   const bigValue = showInDays ? `${daysLeft}` : months.toFixed(1);
@@ -115,7 +122,7 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
               IF ALL PAID
             </div>
             <div className="mt-1 font-mono text-[16px] font-bold text-emerald-700 tabular-nums">
-              {formatINR(PRO_FORMA_CASH)}
+              {formatINR(proFormaCash)}
             </div>
             <div className="mt-0.5 text-[11px] font-medium text-emerald-700">
               ~{proFormaMonths.toFixed(1)} months left
@@ -123,9 +130,9 @@ export function CashRunwayGauge({ availableCash }: CashRunwayGaugeProps) {
           </div>
         </div>
         <p className="mt-3 text-center font-mono text-[11.5px] text-zinc-500">
-          Monthly expense:{" "}
+          Monthly burn rate:{" "}
           <span className="font-semibold text-zinc-800">
-            {formatINR(RECURRING_BURN_MONTHLY)}
+            {formatINR(monthlyBurnRate)}
           </span>{" "}
           ({formatINR(dailySpend)}/day)
         </p>

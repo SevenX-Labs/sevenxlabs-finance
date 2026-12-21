@@ -1,18 +1,18 @@
 import {
   ArrowRight,
-  Clock,
+  Flame,
   Gauge,
   Percent,
   Users,
 } from "lucide-react";
 import type { KpiMetrics, NavSectionId } from "@/types/finance";
-import { RECURRING_BURN_MONTHLY } from "@/data/mock-finance";
 import { formatINR, formatPercent } from "@/lib/format";
 import { Card, CardHeader } from "@/components/ui/card";
 
 interface FinancialInsightsProps {
   metrics: KpiMetrics;
-  overdueInvoiceCount: number;
+  monthlyBurnRate: number;
+  dailyBurnRate: number;
   clientCount: number;
   topClientName: string;
   topClientSharePct: number;
@@ -62,16 +62,23 @@ const TONE_STYLES: Record<
 
 export function FinancialInsights({
   metrics,
-  overdueInvoiceCount,
+  monthlyBurnRate,
+  dailyBurnRate,
   clientCount,
   topClientName,
   topClientSharePct,
   onNavigate,
 }: FinancialInsightsProps) {
   const safeCash = Math.max(metrics.availableCash, 0);
-  const dailySpend = RECURRING_BURN_MONTHLY / 30;
-  const daysLeft = Math.round(safeCash / dailySpend);
-  const runwayMonths = safeCash / RECURRING_BURN_MONTHLY;
+  const safeDailyBurn = Math.max(dailyBurnRate, 1);
+  const safeMonthlyBurn = Math.max(monthlyBurnRate, 1);
+  const daysLeft = Math.round(safeCash / safeDailyBurn);
+  const runwayMonths = safeCash / safeMonthlyBurn;
+
+  const burnToIncomePct =
+    metrics.monthlyAverage > 0
+      ? (monthlyBurnRate / metrics.monthlyAverage) * 100
+      : 0;
 
   const items: MetricGuideItem[] = [
     {
@@ -92,7 +99,7 @@ export function FinancialInsights({
           ? `${daysLeft} days`
           : `${runwayMonths.toFixed(1)} mo`,
       meaning: "How long cash lasts with zero new income.",
-      detail: `${formatINR(safeCash)} ÷ ${formatINR(dailySpend)}/day`,
+      detail: `${formatINR(safeCash)} ÷ ${formatINR(dailyBurnRate)}/day`,
       tone:
         runwayMonths >= 3
           ? "positive"
@@ -102,17 +109,19 @@ export function FinancialInsights({
       progressPct: Math.min((runwayMonths / 6) * 100, 100),
     },
     {
-      icon: Clock,
-      label: "Receivables",
-      value: formatINR(metrics.outstanding),
-      meaning: "Money clients still owe you for completed work.",
-      detail: `${metrics.unpaidCount} pending · ${overdueInvoiceCount} overdue`,
-      tone: overdueInvoiceCount > 0 ? "warning" : "positive",
-      target: "receivables",
-      progressPct:
-        metrics.totalInvoiced > 0
-          ? Math.min((metrics.outstanding / metrics.totalInvoiced) * 100, 100)
-          : 0,
+      icon: Flame,
+      label: "Monthly Burn Rate",
+      value: `${formatINR(monthlyBurnRate)}/mo`,
+      meaning: "Avg business spend per month (excl. one-time assets).",
+      detail: `${formatINR(dailyBurnRate)}/day · ${formatPercent(burnToIncomePct)} of avg income`,
+      tone:
+        burnToIncomePct <= 50
+          ? "positive"
+          : burnToIncomePct <= 80
+            ? "warning"
+            : "negative",
+      target: "expenses",
+      progressPct: Math.min(Math.max(burnToIncomePct, 0), 100),
     },
     {
       icon: Users,
@@ -132,7 +141,7 @@ export function FinancialInsights({
     <Card className="p-6">
       <CardHeader
         title="Key Metrics Explained"
-        subtitle="Simple summary of profit margin, runway, receivables, and clients"
+        subtitle="Simple summary of profit margin, runway, monthly burn rate, and clients"
       />
       <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {items.map((item, i) => {

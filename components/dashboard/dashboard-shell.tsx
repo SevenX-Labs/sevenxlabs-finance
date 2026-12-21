@@ -11,6 +11,7 @@ import {
 import {
   computeAgingBuckets,
   computeKpis,
+  computeMonthlyBurnRate,
   computeOutflowSummary,
 } from "@/lib/calculations";
 import type {
@@ -61,12 +62,9 @@ export function DashboardShell() {
 
   const agingBuckets = useMemo(() => computeAgingBuckets(invoices), [invoices]);
 
-  const overdueInvoiceCount = useMemo(
-    () =>
-      invoices.filter(
-        (inv) => inv.status === "Unpaid" && inv.daysOutstanding >= 30
-      ).length,
-    [invoices]
+  const burnMetrics = useMemo(
+    () => computeMonthlyBurnRate(expenseEntries, 6),
+    [expenseEntries]
   );
 
   const clientStats = useMemo(() => {
@@ -199,7 +197,8 @@ export function DashboardShell() {
 
             <FinancialInsights
               metrics={kpis}
-              overdueInvoiceCount={overdueInvoiceCount}
+              monthlyBurnRate={burnMetrics.monthlyBurnRate}
+              dailyBurnRate={burnMetrics.dailyBurnRate}
               clientCount={clientStats.count}
               topClientName={clientStats.topName}
               topClientSharePct={clientStats.topSharePct}
@@ -212,7 +211,11 @@ export function DashboardShell() {
             </section>
 
             <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
-              <CashRunwayGauge availableCash={kpis.availableCash} />
+              <CashRunwayGauge
+                availableCash={kpis.availableCash}
+                monthlyBurnRate={burnMetrics.monthlyBurnRate}
+                outstandingReceivables={kpis.outstanding}
+              />
               <ClientConcentration clients={CLIENT_CONCENTRATION} />
               <ArAgingBuckets
                 buckets={agingBuckets}

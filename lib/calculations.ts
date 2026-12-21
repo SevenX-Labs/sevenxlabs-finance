@@ -2,10 +2,42 @@ import type {
   AgingBucket,
   CapexMode,
   ExpenseCategory,
+  ExpenseEntry,
   Invoice,
   KpiMetrics,
   OutflowSummary,
 } from "@/types/finance";
+
+export interface MonthlyBurnMetrics {
+  totalRegularBusinessSpend: number;
+  monthlyBurnRate: number;
+  dailyBurnRate: number;
+  monthsCount: number;
+}
+
+/**
+ * Computes Monthly Burn Rate from regular business expenses only,
+ * excluding one-time asset purchases and personal withdrawals.
+ */
+export function computeMonthlyBurnRate(
+  entries: ExpenseEntry[],
+  monthsCount = 6
+): MonthlyBurnMetrics {
+  const safeMonths = Math.max(monthsCount, 1);
+  const totalRegularBusinessSpend = entries
+    .filter((entry) => entry.type === "business")
+    .reduce((sum, entry) => sum + entry.amount, 0);
+
+  const monthlyBurnRate = totalRegularBusinessSpend / safeMonths;
+  const dailyBurnRate = monthlyBurnRate / 30;
+
+  return {
+    totalRegularBusinessSpend,
+    monthlyBurnRate,
+    dailyBurnRate,
+    monthsCount: safeMonths,
+  };
+}
 
 export function computeOutflowSummary(
   categories: ExpenseCategory[],
