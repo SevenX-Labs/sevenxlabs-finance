@@ -138,12 +138,12 @@ export function FinancialInsights({
   ];
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <CardHeader
         title="Key Metrics Explained"
         subtitle="Simple summary of profit margin, runway, monthly burn rate, and clients"
       />
-      <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3.5 xl:grid-cols-4">
         {items.map((item, i) => {
           const Icon = item.icon;
           const style = TONE_STYLES[item.tone];
@@ -156,41 +156,41 @@ export function FinancialInsights({
                   ? () => onNavigate(item.target!)
                   : undefined
               }
-              className={`animate-fade-in group flex flex-col justify-between rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 text-left transition-all duration-200 hover:bg-white hover:shadow-sm ${style.border}`}
+              className={`animate-fade-in group flex flex-col justify-between rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 text-left transition-all duration-200 hover:bg-white hover:shadow-sm sm:p-4 ${style.border}`}
               style={{ animationDelay: `${i * 70}ms` }}
             >
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
+                <div className="flex items-start justify-between gap-1.5">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${style.bg}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-105 sm:h-9 sm:w-9 sm:rounded-xl ${style.bg}`}
                     >
                       <Icon
-                        className={`h-4.5 w-4.5 ${style.icon}`}
+                        className={`h-4 w-4 sm:h-4.5 sm:w-4.5 ${style.icon}`}
                         strokeWidth={1.9}
                       />
                     </div>
-                    <div>
-                      <div className="text-[13px] font-semibold text-zinc-900">
+                    <div className="min-w-0">
+                      <div className="truncate text-[11.5px] font-semibold text-zinc-900 sm:text-[13px]">
                         {item.label}
                       </div>
-                      <div className="font-mono text-[19px] font-bold tracking-[-0.02em] text-zinc-950 tabular-nums">
+                      <div className="font-mono text-[15px] font-bold tracking-[-0.02em] text-zinc-950 tabular-nums sm:text-[19px]">
                         {item.value}
                       </div>
                     </div>
                   </div>
                   {item.target && onNavigate ? (
-                    <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-zinc-300 transition-all group-hover:translate-x-0.5 group-hover:text-zinc-700" />
+                    <ArrowRight className="mt-0.5 hidden h-4 w-4 shrink-0 text-zinc-300 transition-all group-hover:translate-x-0.5 group-hover:text-zinc-700 sm:block" />
                   ) : null}
                 </div>
 
-                <p className="mt-3 text-[12.5px] leading-relaxed text-zinc-600">
+                <p className="mt-2 text-[11px] leading-snug text-zinc-600 sm:mt-3 sm:text-[12.5px] sm:leading-relaxed">
                   {item.meaning}
                 </p>
               </div>
 
-              <div className="mt-3.5">
-                <div className="mb-1.5 text-[11.5px] font-medium text-zinc-500">
+              <div className="mt-2.5 sm:mt-3.5">
+                <div className="mb-1.5 truncate text-[10.5px] font-medium text-zinc-500 sm:text-[11.5px]">
                   {item.detail}
                 </div>
                 {item.progressPct !== undefined ? (

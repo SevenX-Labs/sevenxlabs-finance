@@ -31,6 +31,8 @@ export interface Invoice {
 export interface MonthlyCashFlow {
   month: string;
   received: number;
+  billedRevenue?: number;
+  receivable?: number;
   bizExpense: number;
   ownerDraw: number;
   netProfit: number;

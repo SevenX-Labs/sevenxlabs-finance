@@ -290,11 +290,18 @@ export function DashboardShell() {
     };
   }, [invoices, outflowSummary, cashReceivedInPeriod, activeMonthCount]);
 
-  // Live Monthly Cash Flow chart series derived from DB records
+  // Live Monthly Cash Flow & Performance chart series derived from DB records
   const monthlyCashFlow = useMemo<MonthlyCashFlow[]>(() => {
     const map = new Map<
       string,
-      { label: string; received: number; bizExpense: number; ownerDraw: number }
+      {
+        label: string;
+        received: number;
+        billedRevenue: number;
+        receivable: number;
+        bizExpense: number;
+        ownerDraw: number;
+      }
     >();
 
     const ensure = (iso: string | undefined | null) => {
@@ -306,6 +313,8 @@ export function DashboardShell() {
         map.set(key, {
           label: MONTH_SHORT[d.getUTCMonth()],
           received: 0,
+          billedRevenue: 0,
+          receivable: 0,
           bizExpense: 0,
           ownerDraw: 0,
         });
@@ -313,6 +322,17 @@ export function DashboardShell() {
       return map.get(key)!;
     };
 
+    // Billed Revenue & Receivables grouped by issuedAt
+    for (const inv of invoices) {
+      const bucket = ensure(inv.issuedAt);
+      if (!bucket) continue;
+      bucket.billedRevenue += inv.amount;
+      if (inv.status === "Unpaid") {
+        bucket.receivable += inv.amount;
+      }
+    }
+
+    // Actual Cash Received grouped by paidAt
     for (const inv of allInvoices) {
       if (inv.status === "Paid") {
         const paidIso = inv.paidAt ?? inv.issuedAt;
@@ -338,11 +358,13 @@ export function DashboardShell() {
       .map(([, val]) => ({
         month: val.label,
         received: val.received,
+        billedRevenue: val.billedRevenue,
+        receivable: val.receivable,
         bizExpense: val.bizExpense,
         ownerDraw: val.ownerDraw,
-        netProfit: val.received - val.bizExpense,
+        netProfit: val.billedRevenue - (val.bizExpense + val.ownerDraw),
       }));
-  }, [allInvoices, expenseEntries, period]);
+  }, [allInvoices, invoices, expenseEntries, period]);
 
   // Live Client Concentration derived from DB records
   const clientConcentration = useMemo<ClientShare[]>(() => {
@@ -570,14 +592,14 @@ export function DashboardShell() {
         availablePeriods={availablePeriods}
       />
 
-      <main className="flex-1 overflow-x-hidden px-4 py-7 sm:px-6 lg:px-8">
+      <main className="flex-1 overflow-x-hidden px-4 pt-5 pb-24 sm:px-6 sm:pt-7 lg:px-8 lg:pb-8">
         <div className="mx-auto max-w-[1360px] space-y-5">
           {renderContent()}
         </div>
       </main>
 
       {toast && (
-        <div className="animate-fade-in fixed right-5 bottom-5 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl">
+        <div className="animate-fade-in fixed right-5 bottom-20 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl sm:bottom-5">
           {toast}
         </div>
       )}

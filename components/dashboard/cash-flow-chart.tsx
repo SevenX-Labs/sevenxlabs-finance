@@ -10,31 +10,37 @@ interface CashFlowChartProps {
 }
 
 export function CashFlowChart({ data }: CashFlowChartProps) {
-  const [viewMode, setViewMode] = useState<ChartViewMode>("cashflow");
+  // Default to Monthly Performance ("profitability" key maps to Monthly Revenue vs Expenses)
+  const [viewMode, setViewMode] = useState<ChartViewMode>("profitability");
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
 
-  const maxVal = viewMode === "cashflow" ? 30000 : 20000;
-  const yTicks =
-    viewMode === "cashflow"
-      ? [
-          { label: "₹30k", pct: 100 },
-          { label: "₹20k", pct: (20000 / maxVal) * 100 },
-          { label: "₹10k", pct: (10000 / maxVal) * 100 },
-          { label: "0", pct: 0 },
-        ]
-      : [
-          { label: "₹20k", pct: 100 },
-          { label: "₹10k", pct: (10000 / maxVal) * 100 },
-          { label: "₹5k", pct: (5000 / maxVal) * 100 },
-          { label: "0", pct: 0 },
-        ];
+  const highestValue = data.reduce((max, item) => {
+    const rev = item.billedRevenue ?? item.received;
+    const totalExp = item.bizExpense + item.ownerDraw;
+    return Math.max(max, rev, item.received, totalExp, item.bizExpense);
+  }, 10000);
+
+  const maxVal = Math.max(Math.ceil(highestValue / 10000) * 10000, 30000);
+  const yTicks = [
+    { label: `₹${Math.round(maxVal / 1000)}k`, pct: 100 },
+    { label: `₹${Math.round((maxVal * 2) / 3000)}k`, pct: 66.6 },
+    { label: `₹${Math.round(maxVal / 3000)}k`, pct: 33.3 },
+    { label: "0", pct: 0 },
+  ];
 
   const totalReceived = data.reduce((sum, d) => sum + d.received, 0);
+  const totalBilledRevenue = data.reduce(
+    (sum, d) => sum + (d.billedRevenue ?? d.received),
+    0
+  );
+  const totalReceivable = data.reduce(
+    (sum, d) => sum + (d.receivable ?? 0),
+    0
+  );
   const totalOutflows = data.reduce(
     (sum, d) => sum + d.bizExpense + d.ownerDraw,
     0
   );
-  const totalNet = data.reduce((sum, d) => sum + d.netProfit, 0);
 
   const rangeLabel =
     data.length === 0
@@ -47,10 +53,25 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
     <Card className="flex flex-col justify-between p-6">
       <div>
         <CardHeader
-          title="Income vs. Expenses"
+          title={
+            viewMode === "profitability"
+              ? "Monthly Performance"
+              : "Income vs. Expenses"
+          }
           subtitle={`${rangeLabel} · Hover any month to inspect details`}
           action={
             <div className="inline-flex items-center rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode("profitability")}
+                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
+                  viewMode === "profitability"
+                    ? "bg-zinc-950 text-white shadow-sm"
+                    : "text-zinc-600 hover:text-zinc-950"
+                }`}
+              >
+                Monthly Performance
+              </button>
               <button
                 type="button"
                 onClick={() => setViewMode("cashflow")}
@@ -62,17 +83,6 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
               >
                 Cash Flow
               </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("profitability")}
-                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
-                  viewMode === "profitability"
-                    ? "bg-zinc-950 text-white shadow-sm"
-                    : "text-zinc-600 hover:text-zinc-950"
-                }`}
-              >
-                Net Profit
-              </button>
             </div>
           }
         />
@@ -80,11 +90,26 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
         {/* Legend + Summary */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4 text-[13px] font-medium text-zinc-600">
-            {viewMode === "cashflow" ? (
+            {viewMode === "profitability" ? (
               <>
                 <span className="inline-flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-zinc-950" />
-                  Income
+                  Total Revenue
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  Receivable
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                  Total Expense
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-zinc-950" />
+                  Collected
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
@@ -95,40 +120,31 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
                   Personal
                 </span>
               </>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                  Profit
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-                  Loss
-                </span>
-              </>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-[12px]">
-            {viewMode === "cashflow" ? (
+            {viewMode === "profitability" ? (
               <>
-                <span className="rounded-lg bg-zinc-100 px-2.5 py-1 font-semibold text-zinc-800">
-                  Income: {formatINR(totalReceived)}
+                <span className="rounded-lg bg-zinc-100 px-2.5 py-1 font-semibold text-zinc-900">
+                  Revenue: {formatINR(totalBilledRevenue)}
+                </span>
+                <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-700">
+                  Pending: {formatINR(totalReceivable)}
                 </span>
                 <span className="rounded-lg bg-rose-50 px-2.5 py-1 font-semibold text-rose-700">
                   Expenses: {formatINR(totalOutflows)}
                 </span>
               </>
             ) : (
-              <span
-                className={`rounded-lg px-2.5 py-1 font-semibold ${
-                  totalNet >= 0
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-rose-50 text-rose-700"
-                }`}
-              >
-                6-Month Net Profit: {formatINR(totalNet)}
-              </span>
+              <>
+                <span className="rounded-lg bg-zinc-100 px-2.5 py-1 font-semibold text-zinc-800">
+                  Collected: {formatINR(totalReceived)}
+                </span>
+                <span className="rounded-lg bg-rose-50 px-2.5 py-1 font-semibold text-rose-700">
+                  Expenses: {formatINR(totalOutflows)}
+                </span>
+              </>
             )}
           </div>
         </div>
@@ -154,6 +170,9 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
         <div className="relative z-10 flex h-[calc(100%-28px)] items-end justify-around gap-1.5 sm:gap-3">
           {data.map((item, i) => {
             const isHovered = hoveredMonth === item.month;
+            const billed = item.billedRevenue ?? item.received;
+            const pending = item.receivable ?? 0;
+            const totalExp = item.bizExpense + item.ownerDraw;
             const tooltipAlign =
               i === 0
                 ? "left-0"
@@ -172,27 +191,54 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
                 {/* Floating Tooltip */}
                 {isHovered ? (
                   <div
-                    className={`animate-scale-in pointer-events-none absolute top-0 z-20 min-w-[168px] rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-white shadow-[0_12px_32px_rgba(9,9,11,0.28)] ${tooltipAlign}`}
+                    className={`animate-scale-in pointer-events-none absolute top-0 z-20 min-w-[186px] rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-white shadow-[0_12px_32px_rgba(9,9,11,0.28)] ${tooltipAlign}`}
                   >
                     <div className="mb-1.5 flex items-center justify-between border-b border-zinc-800 pb-1.5">
                       <span className="text-[12px] font-semibold text-zinc-200">
-                        {item.month} 2026
+                        {item.month}
                       </span>
                       <span
                         className={`font-mono text-[11px] font-semibold ${
-                          item.netProfit >= 0
+                          billed - totalExp >= 0
                             ? "text-emerald-400"
                             : "text-rose-400"
                         }`}
                       >
-                        {item.netProfit >= 0 ? "+" : ""}
-                        {formatINR(item.netProfit)}
+                        {billed - totalExp >= 0 ? "+" : ""}
+                        {formatINR(billed - totalExp)}
                       </span>
                     </div>
-                    {viewMode === "cashflow" ? (
+                    {viewMode === "profitability" ? (
                       <div className="space-y-1 font-mono text-[11.5px]">
                         <div className="flex items-center justify-between gap-4">
-                          <span className="text-zinc-400">Income</span>
+                          <span className="text-zinc-400">Revenue</span>
+                          <span className="font-semibold text-white">
+                            {formatINR(billed)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-zinc-400">Collected</span>
+                          <span className="font-semibold text-emerald-400">
+                            {formatINR(item.received)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-zinc-400">Receivable</span>
+                          <span className="font-semibold text-amber-400">
+                            {formatINR(pending)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 border-t border-zinc-800 pt-1">
+                          <span className="text-zinc-400">Expense</span>
+                          <span className="font-semibold text-rose-400">
+                            {formatINR(totalExp)}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1 font-mono text-[11.5px]">
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-zinc-400">Collected</span>
                           <span className="font-semibold text-white">
                             {formatINR(item.received)}
                           </span>
@@ -210,25 +256,12 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
                           </span>
                         </div>
                       </div>
-                    ) : (
-                      <div className="flex items-center justify-between font-mono text-[11.5px]">
-                        <span className="text-zinc-400">Net Profit</span>
-                        <span
-                          className={`font-semibold ${
-                            item.netProfit >= 0
-                              ? "text-emerald-400"
-                              : "text-rose-400"
-                          }`}
-                        >
-                          {formatINR(item.netProfit)}
-                        </span>
-                      </div>
                     )}
                   </div>
                 ) : null}
 
                 <div className="flex h-[88%] w-full items-end justify-center gap-1 sm:gap-1.5">
-                  {viewMode === "cashflow" ? (
+                  {viewMode === "profitability" ? (
                     <>
                       <div
                         className={`animate-bar-grow w-2.5 rounded-t-md bg-zinc-950 transition-all duration-200 sm:w-4 ${
@@ -237,7 +270,43 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
                             : "opacity-100"
                         }`}
                         style={{
-                          height: `${Math.max((item.received / maxVal) * 100, 3)}%`,
+                          height: `${billed > 0 ? Math.max((billed / maxVal) * 100, 3) : 0}%`,
+                          animationDelay: `${i * 60}ms`,
+                        }}
+                      />
+                      <div
+                        className={`animate-bar-grow w-2.5 rounded-t-md bg-amber-500 transition-all duration-200 sm:w-4 ${
+                          hoveredMonth && !isHovered
+                            ? "opacity-40"
+                            : "opacity-90"
+                        }`}
+                        style={{
+                          height: `${pending > 0 ? Math.max((pending / maxVal) * 100, 3) : 0}%`,
+                          animationDelay: `${i * 60 + 35}ms`,
+                        }}
+                      />
+                      <div
+                        className={`animate-bar-grow w-2.5 rounded-t-md bg-rose-500 transition-all duration-200 sm:w-4 ${
+                          hoveredMonth && !isHovered
+                            ? "opacity-40"
+                            : "opacity-85"
+                        }`}
+                        style={{
+                          height: `${totalExp > 0 ? Math.max((totalExp / maxVal) * 100, 3) : 0}%`,
+                          animationDelay: `${i * 60 + 70}ms`,
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <div
+                        className={`animate-bar-grow w-2.5 rounded-t-md bg-zinc-950 transition-all duration-200 sm:w-4 ${
+                          hoveredMonth && !isHovered
+                            ? "opacity-45"
+                            : "opacity-100"
+                        }`}
+                        style={{
+                          height: `${item.received > 0 ? Math.max((item.received / maxVal) * 100, 3) : 0}%`,
                           animationDelay: `${i * 60}ms`,
                         }}
                       />
@@ -248,7 +317,7 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
                             : "opacity-85"
                         }`}
                         style={{
-                          height: `${Math.max((item.bizExpense / maxVal) * 100, 3)}%`,
+                          height: `${item.bizExpense > 0 ? Math.max((item.bizExpense / maxVal) * 100, 3) : 0}%`,
                           animationDelay: `${i * 60 + 35}ms`,
                         }}
                       />
@@ -259,28 +328,11 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
                             : "opacity-90"
                         }`}
                         style={{
-                          height: `${Math.max((item.ownerDraw / maxVal) * 100, 3)}%`,
+                          height: `${item.ownerDraw > 0 ? Math.max((item.ownerDraw / maxVal) * 100, 3) : 0}%`,
                           animationDelay: `${i * 60 + 70}ms`,
                         }}
                       />
                     </>
-                  ) : (
-                    <div
-                      className={`animate-bar-grow w-8 rounded-t-md transition-all duration-200 sm:w-10 ${
-                        item.netProfit >= 0 ? "bg-emerald-500" : "bg-rose-500"
-                      } ${
-                        hoveredMonth && !isHovered
-                          ? "opacity-45"
-                          : "opacity-95"
-                      }`}
-                      style={{
-                        height: `${Math.min(
-                          Math.max((Math.abs(item.netProfit) / maxVal) * 100, 5),
-                          100
-                        )}%`,
-                        animationDelay: `${i * 60}ms`,
-                      }}
-                    />
                   )}
                 </div>
               </div>
