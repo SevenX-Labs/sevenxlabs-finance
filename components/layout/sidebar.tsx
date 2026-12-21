@@ -25,7 +25,7 @@ const NAV_ITEMS: {
   { id: "income", label: "Income & Invoices", icon: DollarSign },
   { id: "expenses", label: "Expenses & Drawings", icon: Receipt },
   { id: "receivables", label: "Receivables & Aging", icon: Clock },
-  { id: "payables", label: "Payables & Bills", icon: FileText },
+  { id: "clients", label: "Clients", icon: FileText },
   { id: "reports", label: "P&L Reports", icon: TrendingUp },
 ];
 

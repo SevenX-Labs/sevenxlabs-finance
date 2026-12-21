@@ -1,9 +1,9 @@
 import { config } from "dotenv";
 import { defineConfig } from "prisma/config";
 
-// Load .env.local first (matches Next.js), falling back to .env
-config({ path: ".env.local" });
+// Load .env first (user's active Supabase credentials), then .env.local if present
 config({ path: ".env" });
+config({ path: ".env.local" });
 
 export default defineConfig({
   schema: "prisma/schema.prisma",

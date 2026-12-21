@@ -7,12 +7,12 @@ import {
   Bell,
   Clock,
   DollarSign,
-  FileText,
   LayoutGrid,
   Menu,
   Receipt,
   Search,
   TrendingUp,
+  Users,
   X,
 } from "lucide-react";
 import type { Invoice, NavSectionId } from "@/types/finance";
@@ -56,10 +56,10 @@ const NAV_ITEMS: {
     icon: Clock,
   },
   {
-    id: "payables",
-    label: "Payables",
-    description: "Upcoming bills you need to pay",
-    icon: FileText,
+    id: "clients",
+    label: "Clients",
+    description: "Client revenue, share & status",
+    icon: Users,
   },
   {
     id: "reports",

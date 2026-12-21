@@ -7,7 +7,6 @@ import {
   INITIAL_EXPENSE_CATEGORIES,
   INITIAL_INVOICES,
   MONTHLY_CASH_FLOW,
-  PAYABLES,
 } from "@/data/mock-finance";
 import {
   computeAgingBuckets,
@@ -21,7 +20,6 @@ import type {
   Invoice,
   NavSectionId,
   NewEntryPayload,
-  Payable,
 } from "@/types/finance";
 import { TopNavbar } from "@/components/layout/top-navbar";
 import { Header } from "@/components/layout/header";
@@ -37,7 +35,7 @@ import { NewEntryModal } from "@/components/dashboard/new-entry-modal";
 import { IncomeInvoices } from "@/components/pages/income-invoices";
 import { ExpensesDrawings } from "@/components/pages/expenses-drawings";
 import { ReceivablesAging } from "@/components/pages/receivables-aging";
-import { PayablesBills } from "@/components/pages/payables-bills";
+import { ClientsPage } from "@/components/pages/clients-page";
 import { PLReports } from "@/components/pages/pl-reports";
 
 export function DashboardShell() {
@@ -49,7 +47,6 @@ export function DashboardShell() {
   );
   const [expenseEntries, setExpenseEntries] =
     useState<ExpenseEntry[]>(EXPENSE_ENTRIES);
-  const [payables, setPayables] = useState<Payable[]>(PAYABLES);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const outflowSummary = useMemo(
@@ -72,18 +69,27 @@ export function DashboardShell() {
     [invoices]
   );
 
-  const upcomingPayablesTotal = useMemo(
-    () =>
-      payables
-        .filter((p) => p.status === "Upcoming")
-        .reduce((sum, p) => sum + p.amount, 0),
-    [payables]
-  );
-
-  const upcomingPayablesCount = useMemo(
-    () => payables.filter((p) => p.status === "Upcoming").length,
-    [payables]
-  );
+  const clientStats = useMemo(() => {
+    const totals = new Map<string, number>();
+    let grandTotal = 0;
+    for (const inv of invoices) {
+      totals.set(inv.client, (totals.get(inv.client) ?? 0) + inv.amount);
+      grandTotal += inv.amount;
+    }
+    let topName = "";
+    let topAmount = 0;
+    for (const [name, amt] of totals.entries()) {
+      if (amt > topAmount) {
+        topName = name;
+        topAmount = amt;
+      }
+    }
+    return {
+      count: totals.size,
+      topName: topName.split(" ")[0] ?? "",
+      topSharePct: grandTotal > 0 ? (topAmount / grandTotal) * 100 : 0,
+    };
+  }, [invoices]);
 
   const handleMarkPaid = (invoiceId: string) => {
     setInvoices((prev) =>
@@ -101,14 +107,6 @@ export function DashboardShell() {
       id: `inv-${Date.now()}`,
     };
     setInvoices((prev) => [newInvoice, ...prev]);
-  };
-
-  const handleMarkPayablePaid = (payableId: string) => {
-    setPayables((prev) =>
-      prev.map((p) =>
-        p.id === payableId ? { ...p, status: "Paid" } : p
-      )
-    );
   };
 
   const handleAddExpenseEntry = (entry: Omit<ExpenseEntry, "id">) => {
@@ -184,12 +182,9 @@ export function DashboardShell() {
             onMarkPaid={handleMarkPaid}
           />
         );
-      case "payables":
+      case "clients":
         return (
-          <PayablesBills
-            payables={payables}
-            onMarkPaid={handleMarkPayablePaid}
-          />
+          <ClientsPage invoices={invoices} onMarkPaid={handleMarkPaid} />
         );
       case "reports":
         return (
@@ -205,8 +200,9 @@ export function DashboardShell() {
             <FinancialInsights
               metrics={kpis}
               overdueInvoiceCount={overdueInvoiceCount}
-              payablesTotal={upcomingPayablesTotal}
-              payablesCount={upcomingPayablesCount}
+              clientCount={clientStats.count}
+              topClientName={clientStats.topName}
+              topClientSharePct={clientStats.topSharePct}
               onNavigate={setActiveSection}
             />
 

@@ -3,7 +3,7 @@ export type NavSectionId =
   | "income"
   | "expenses"
   | "receivables"
-  | "payables"
+  | "clients"
   | "reports";
 
 export type CapexMode = "include" | "exclude";

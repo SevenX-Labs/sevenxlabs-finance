@@ -1,9 +1,9 @@
 import {
   ArrowRight,
   Clock,
-  FileText,
   Gauge,
   Percent,
+  Users,
 } from "lucide-react";
 import type { KpiMetrics, NavSectionId } from "@/types/finance";
 import { RECURRING_BURN_MONTHLY } from "@/data/mock-finance";
@@ -13,8 +13,9 @@ import { Card, CardHeader } from "@/components/ui/card";
 interface FinancialInsightsProps {
   metrics: KpiMetrics;
   overdueInvoiceCount: number;
-  payablesTotal: number;
-  payablesCount: number;
+  clientCount: number;
+  topClientName: string;
+  topClientSharePct: number;
   onNavigate?: (section: NavSectionId) => void;
 }
 
@@ -62,8 +63,9 @@ const TONE_STYLES: Record<
 export function FinancialInsights({
   metrics,
   overdueInvoiceCount,
-  payablesTotal,
-  payablesCount,
+  clientCount,
+  topClientName,
+  topClientSharePct,
   onNavigate,
 }: FinancialInsightsProps) {
   const runwayMonths = Math.max(
@@ -110,14 +112,16 @@ export function FinancialInsights({
           : 0,
     },
     {
-      icon: FileText,
-      label: "Payables",
-      value: formatINR(payablesTotal),
-      meaning: "Bills your business still needs to pay vendors/tools.",
-      detail: `${payablesCount} upcoming bill${payablesCount === 1 ? "" : "s"}`,
+      icon: Users,
+      label: "Active Clients",
+      value: `${clientCount} clients`,
+      meaning: "Who generates your income and drives growth.",
+      detail: topClientName
+        ? `Top: ${topClientName} (${formatPercent(topClientSharePct)})`
+        : "No clients yet",
       tone: "neutral",
-      target: "payables",
-      progressPct: payablesTotal > 0 ? 45 : 0,
+      target: "clients",
+      progressPct: Math.min(Math.max(topClientSharePct, 0), 100),
     },
   ];
 
@@ -125,7 +129,7 @@ export function FinancialInsights({
     <Card className="p-6">
       <CardHeader
         title="Key Metrics Explained"
-        subtitle="Simple summary of profit margin, runway, receivables, and payables"
+        subtitle="Simple summary of profit margin, runway, receivables, and clients"
       />
       <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {items.map((item, i) => {
