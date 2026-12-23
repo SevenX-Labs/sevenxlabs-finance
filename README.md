@@ -92,7 +92,8 @@ client's token, and its admin routes use `adminRoute()`, which calls
 ## Client portal
 
 Gives each client (a Workspace collection) a page with live payments, progress,
-deliverables, requests and messages. Managed under `/settings`.
+deliverables, requests and messages. Managed in
+Workspace → Portals.
 
 1. **Database and file bucket** – run this *before* deploying the code:
 
@@ -103,7 +104,7 @@ deliverables, requests and messages. Managed under `/settings`.
 2. **Environment** – set `SUPABASE_SERVICE_ROLE_KEY` to allow file uploads.
    Without it the portal works, but file inputs are hidden.
 
-3. **Payment details** – fill in Settings → Payment Details. They appear on the
+3. **Payment details** – fill in Workspace → Portals → Payment details. They appear on the
    portals created by that user; without them there is no Pay Now button.
 
 A portal link is `/portal/<slug>?key=<token>`. The token is the only credential:

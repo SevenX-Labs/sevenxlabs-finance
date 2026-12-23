@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { useSession } from "@/components/auth/session-gate";
+import type { PortalPlace } from "@/components/portal/workspace-portals";
 import { describeActivity, NOTIFY_ACTIONS, type PortalAction } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
 import { getRelativeTime } from "@/lib/workspace-helpers";
@@ -23,7 +23,11 @@ interface Notifications {
 
 const POLL_MS = 120_000;
 
-export function PortalNotificationBadge() {
+export function PortalNotificationBadge({
+  onOpenPortals,
+}: {
+  onOpenPortals: (place: PortalPlace) => void;
+}) {
   const { locked } = useSession();
   const [data, setData] = useState<Notifications | null>(null);
   const [open, setOpen] = useState(false);
@@ -63,6 +67,10 @@ export function PortalNotificationBadge() {
     };
   }, [open]);
 
+  const go = (place: PortalPlace) => {
+    setOpen(false);
+    onOpenPortals(place);
+  };
   const count = data?.count ?? 0;
   return (
     <div className="relative" ref={ref}>
@@ -89,10 +97,16 @@ export function PortalNotificationBadge() {
             <ul className="max-h-80 overflow-y-auto">
               {data.items.map((n) => (
                 <li key={n.id}>
-                  <Link
-                    href={`/settings?tab=portals&portal=${n.portalId}&view=${NOTIFY_ACTIONS[n.action as PortalAction]}`}
-                    onClick={() => setOpen(false)}
-                    className="block rounded-xl px-3 py-2.5 text-[13px] hover:bg-zinc-100"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      go({
+                        tab: "portals",
+                        portalId: n.portalId,
+                        view: NOTIFY_ACTIONS[n.action as PortalAction],
+                      })
+                    }
+                    className="block w-full rounded-xl px-3 py-2.5 text-[13px] text-left hover:bg-zinc-100"
                   >
                     <span className="block font-semibold text-zinc-900">{n.name}</span>
                     <span className="line-clamp-2 break-words text-zinc-600">
@@ -101,20 +115,20 @@ export function PortalNotificationBadge() {
                     <span className="text-[11.5px] text-zinc-400">
                       {getRelativeTime(n.createdAt)}
                     </span>
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="px-3 py-4 text-[13px] text-zinc-500">Nothing from clients yet.</p>
           )}
-          <Link
-            href="/settings?tab=portals"
-            onClick={() => setOpen(false)}
-            className="mt-1 block rounded-xl px-3 py-2.5 text-[13px] font-semibold text-zinc-900 hover:bg-zinc-100"
+          <button
+            type="button"
+            onClick={() => go({ tab: "portals" })}
+            className="mt-1 block w-full text-left rounded-xl px-3 py-2.5 text-[13px] font-semibold text-zinc-900 hover:bg-zinc-100"
           >
             Manage client portals
-          </Link>
+          </button>
         </div>
       )}
     </div>

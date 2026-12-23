@@ -18,6 +18,7 @@ import type {
   OutflowSummary,
   PeriodFilter,
 } from "@/types/finance";
+import type { PortalPlace } from "@/components/portal/workspace-portals";
 import type { AppMode, WorkspaceSectionId } from "@/types/workspace";
 import { TopNavbar } from "@/components/layout/top-navbar";
 import { Header } from "@/components/layout/header";
@@ -74,6 +75,11 @@ const PLReports = dynamic(
   () => import("@/components/pages/pl-reports").then((m) => m.PLReports),
   { loading: TabSkeleton }
 );
+const WorkspacePortals = dynamic(
+  () =>
+    import("@/components/portal/workspace-portals").then((m) => m.WorkspacePortals),
+  { loading: () => <div className="h-72 animate-pulse rounded-2xl bg-zinc-200/60" /> }
+);
 const WorkspaceHub = dynamic(
   () =>
     import("@/components/workspace/workspace-hub").then((m) => m.WorkspaceHub),
@@ -120,6 +126,7 @@ export function DashboardShell() {
   const [activeSection, setActiveSection] = useState<NavSectionId>("overview");
   const [workspaceSection, setWorkspaceSection] =
     useState<WorkspaceSectionId>("collections");
+  const [portalPlace, setPortalPlace] = useState<PortalPlace>({ tab: "portals" });
   const [period, setPeriod] = useState<PeriodFilter>({ mode: "all" });
   const [allInvoices, setAllInvoices] = useState<Invoice[]>([]);
   const [allExpenseEntries, setAllExpenseEntries] = useState<ExpenseEntry[]>([]);
@@ -132,7 +139,7 @@ export function DashboardShell() {
   const { locked } = useSession();
   const { fyStartMonth } = settings;
 
-  // Global keyboard shortcuts (Ctrl/Cmd+1-6 Finance, Ctrl/Cmd+Shift+1-5 Workspace, ? Help)
+  // Global keyboard shortcuts (Ctrl/Cmd+1-6 Finance, Ctrl/Cmd+Shift+1-6 Workspace, ? Help)
   useEffect(() => {
     const financeTabs: NavSectionId[] = [
       "overview",
@@ -148,6 +155,7 @@ export function DashboardShell() {
       "notes",
       "links",
       "vault",
+      "portals",
     ];
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -188,6 +196,13 @@ export function DashboardShell() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  const openPortals = (place: PortalPlace) => {
+    setMode("workspace");
+    setWorkspaceSection("portals");
+    setPortalPlace(place);
+    window.scrollTo(0, 0);
+  };
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -616,6 +631,15 @@ export function DashboardShell() {
   };
 
   const renderContent = () => {
+    if (mode === "workspace" && workspaceSection === "portals") {
+      return (
+        <WorkspacePortals
+          place={portalPlace}
+          onGo={setPortalPlace}
+          notify={showToast}
+        />
+      );
+    }
     if (mode === "workspace") {
       return (
         <WorkspaceHub
@@ -758,7 +782,11 @@ export function DashboardShell() {
         activeSection={activeSection}
         onSelectSection={setActiveSection}
         workspaceSection={workspaceSection}
-        onSelectWorkspaceSection={setWorkspaceSection}
+        onSelectWorkspaceSection={(section) =>
+          // The nav always leads to the list, also from inside a portal
+          section === "portals" ? openPortals({ tab: "portals" }) : setWorkspaceSection(section)
+        }
+        onOpenPortals={openPortals}
         invoices={allInvoices}
         period={period}
         onChangePeriod={setPeriod}
@@ -775,14 +803,20 @@ export function DashboardShell() {
       </main>
 
       {toast && (
-        <div className="animate-fade-in fixed right-4 bottom-20 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl lg:right-5 lg:bottom-5">
+        <div className="animate-fade-in fixed right-4 bottom-20 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl xl:right-5 xl:bottom-5">
           {toast}
         </div>
       )}
 
       {/* A modal dialog would sit above the lock screen, so drop it on lock */}
       {settingsOpen && !locked && (
-        <SettingsDrawer onClose={() => setSettingsOpen(false)} />
+        <SettingsDrawer
+          onClose={() => setSettingsOpen(false)}
+          onOpenPortals={(tab) => {
+            setSettingsOpen(false);
+            openPortals({ tab });
+          }}
+        />
       )}
 
       {showShortcuts && (
@@ -810,7 +844,7 @@ export function DashboardShell() {
               {[
                 { key: "Ctrl / ⌘ + K", desc: "Global search & quick jump" },
                 { key: "Ctrl / ⌘ + 1–6", desc: "Switch Finance tabs" },
-                { key: "Ctrl / ⌘ + Shift + 1–5", desc: "Switch Workspace tabs" },
+                { key: "Ctrl / ⌘ + Shift + 1–6", desc: "Switch Workspace tabs" },
                 { key: "?", desc: "Toggle this shortcuts guide" },
                 { key: "Esc", desc: "Close open dialogs" },
               ].map((row) => (

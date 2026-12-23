@@ -13,6 +13,7 @@ import {
   Link2,
   NotebookPen,
   Receipt,
+  MonitorSmartphone,
   Search,
   Settings,
   ShieldCheck,
@@ -24,6 +25,7 @@ import type { Invoice, NavSectionId, PeriodFilter } from "@/types/finance";
 import type { AppMode, WorkspaceSectionId } from "@/types/workspace";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import { PortalNotificationBadge } from "@/components/portal/portal-notification-badge";
+import type { PortalPlace } from "@/components/portal/workspace-portals";
 import { fiscalYearLabel } from "@/lib/fiscal-year";
 import { formatINR } from "@/lib/format";
 
@@ -45,6 +47,7 @@ interface TopNavbarProps {
   availablePeriods?: AvailablePeriods;
   fyStartMonth: number;
   onOpenSettings: () => void;
+  onOpenPortals: (place: PortalPlace) => void;
 }
 
 const FINANCE_NAV_ITEMS: {
@@ -127,6 +130,12 @@ const WORKSPACE_NAV_ITEMS: {
     description: "Encrypted third-party logins & keys",
     icon: ShieldCheck,
   },
+  {
+    id: "portals",
+    label: "Portals",
+    description: "Client portals, requests & payment details",
+    icon: MonitorSmartphone,
+  },
 ];
 
 export function TopNavbar({
@@ -142,6 +151,7 @@ export function TopNavbar({
   availablePeriods = { years: [2026], months: [] },
   fyStartMonth,
   onOpenSettings,
+  onOpenPortals,
 }: TopNavbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -434,7 +444,7 @@ export function TopNavbar({
               </div>
             )}
 
-            <PortalNotificationBadge />
+            <PortalNotificationBadge onOpenPortals={onOpenPortals} />
 
             <button
               type="button"

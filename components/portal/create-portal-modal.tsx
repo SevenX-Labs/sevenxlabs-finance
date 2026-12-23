@@ -60,7 +60,7 @@ export function CreatePortalModal({
 
   return (
     <div
-      className="animate-overlay-in fixed inset-0 z-40 flex items-end justify-center bg-zinc-950/45 sm:items-center sm:p-4"
+      className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div

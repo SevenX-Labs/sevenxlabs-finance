@@ -5,7 +5,8 @@ export type WorkspaceSectionId =
   | "tasks"
   | "notes"
   | "links"
-  | "vault";
+  | "vault"
+  | "portals";
 
 export type CollectionKind = "client" | "internal" | "custom";
 

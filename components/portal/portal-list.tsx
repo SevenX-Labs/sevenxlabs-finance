@@ -41,8 +41,7 @@ export function PortalList({
 
   return (
     <>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-[16px] font-semibold text-zinc-950">Client Portals</h2>
+      <div className="mb-4 flex items-center justify-end gap-3">
         <button
           type="button"
           disabled={!data}
@@ -60,7 +59,7 @@ export function PortalList({
           No portals yet. Create one to give a client their own page.
         </Placeholder>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {data.portals.map((p) => (
             <li key={p.id} className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-2">
