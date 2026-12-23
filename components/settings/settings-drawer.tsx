@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Database,
   Info,
+  KeyRound,
   LogOut,
   Palette,
   ShieldCheck,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { AboutSection } from "@/components/settings/about-section";
 import { AccountSection } from "@/components/settings/account-section";
+import { AdminSection } from "@/components/settings/admin-section";
 import { DataSection } from "@/components/settings/data-section";
 import { DevicesSection } from "@/components/settings/devices-section";
 import {
@@ -35,6 +37,7 @@ const SECTIONS = [
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "data", label: "Data & export", icon: Database },
+  { id: "admin", label: "Admin", icon: KeyRound },
   { id: "about", label: "About", icon: Info },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -102,6 +105,7 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
         {section === "appearance" && <AppearanceSection save={save} />}
         {section === "notifications" && <NotificationsSection save={save} />}
         {section === "data" && <DataSection onShowToast={setNotice} />}
+        {section === "admin" && <AdminSection onShowToast={setNotice} />}
         {section === "about" && <AboutSection />}
       </div>
 

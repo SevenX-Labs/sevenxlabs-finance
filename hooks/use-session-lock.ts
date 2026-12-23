@@ -13,6 +13,8 @@ interface ServerSession {
   sessionId: string;
   email: string;
   locked: boolean;
+  /** Trusted for 30 days: no auto-lock. Locking by hand still works. */
+  remembered: boolean;
 }
 
 /** Last activity is shared between tabs and tied to one session. */
@@ -38,6 +40,7 @@ function writeActivity(sessionId: string) {
 export function useSessionLock(timeoutMinutes: number | null) {
   const [session, setSession] = useState<ServerSession | null>(null);
   const [locked, setLocked] = useState(false);
+  const [remembered, setRemembered] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const sessionId = session?.sessionId ?? null;
@@ -66,6 +69,7 @@ export function useSessionLock(timeoutMinutes: number | null) {
     if (!res.ok) return;
     const next = (await res.json()) as ServerSession;
     const isNew = sessionIdRef.current !== next.sessionId;
+    setRemembered(next.remembered);
     if (next.locked) setLocked(true);
     // Only a different session can lift a lock, never a stale answer
     else if (isNew) setLocked(false);
@@ -104,7 +108,7 @@ export function useSessionLock(timeoutMinutes: number | null) {
   }, [checkServer]);
 
   useEffect(() => {
-    if (!sessionId || locked || timeoutMinutes === null) return;
+    if (!sessionId || locked || remembered || timeoutMinutes === null) return;
     const limit = timeoutMinutes * 60_000;
     let lastWrite = 0;
 
@@ -139,13 +143,21 @@ export function useSessionLock(timeoutMinutes: number | null) {
       );
       document.removeEventListener("visibilitychange", check);
     };
-  }, [sessionId, locked, timeoutMinutes, lock]);
+  }, [sessionId, locked, remembered, timeoutMinutes, lock]);
 
   /** Passkey prompt. Also lifts the lock when there is one. */
-  const verify = useCallback(async (): Promise<PasskeyResult> => {
+  const verify = useCallback(async (
+    options: { remember?: boolean } = {}
+  ): Promise<PasskeyResult> => {
     if (!sessionId) return { ok: false, error: "Session not ready." };
     const result = await reauthenticate(sessionId);
     if (result.ok) {
+      if (options.remember) {
+        // If this fails the device simply keeps locking as before
+        await fetch("/api/admin/remember-device", { method: "POST" }).catch(
+          () => {}
+        );
+      }
       await checkServer();
       channel.current?.postMessage("unlocked");
     }

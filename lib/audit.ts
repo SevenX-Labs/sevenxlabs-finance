@@ -25,7 +25,13 @@ export type AuditAction =
   | "settings.changed"
   | "data.exported"
   | "data.deleted"
-  | "sessions.revoked";
+  | "sessions.revoked"
+  | "device.remembered"
+  | "admin.pin.failed"
+  | "admin.claimed"
+  | "admin.transferred"
+  | "admin.device.removed"
+  | "admin.device.forgotten";
 
 export async function requestMeta() {
   const h = await headers();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorize } from "@/lib/auth/guard";
+import { isRemembered } from "@/lib/auth/devices";
 import { revokeSessions } from "@/lib/auth/sessions";
 import { clearVaultUnlocked } from "@/lib/auth/vault-cookie";
 import { logAudit } from "@/lib/audit";
@@ -20,6 +21,7 @@ export async function GET() {
       sessionId: auth.sessionId,
       email: auth.email,
       locked: Boolean(session?.lockedAt),
+      remembered: await isRemembered(auth.deviceId),
     },
     { headers: { "Cache-Control": "no-store" } }
   );

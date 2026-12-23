@@ -16,7 +16,7 @@ interface SessionContextValue {
   locked: boolean;
   lock: () => Promise<void>;
   /** Ask for the passkey again before a sensitive action. */
-  verify: () => Promise<PasskeyResult>;
+  verify: (options?: { remember?: boolean }) => Promise<PasskeyResult>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -47,7 +47,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         <SessionLock
           name={settings.name}
           email={session?.email ?? settings.email}
-          onUnlock={verify}
+          onUnlock={(remember) => verify({ remember })}
         />
       )}
     </SessionContext>

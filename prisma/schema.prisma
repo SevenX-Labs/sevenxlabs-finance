@@ -228,8 +228,31 @@ model UserSession {
   lockedAt     DateTime? @map("locked_at") @db.Timestamptz(3)
   revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
 
+  deviceId String?        @map("device_id") @db.Uuid
+  device   TrustedDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
   @@index([userId])
+  @@index([deviceId])
   @@map("user_sessions")
+}
+
+// One row per browser. deviceId is the secret sx_device_id cookie: refer to
+// devices by id, and never return deviceId to a client.
+model TrustedDevice {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deviceId      String        @unique @map("device_id") @db.Uuid
+  userId        String        @map("user_id") @db.Uuid
+  userEmail     String        @map("user_email")
+  deviceName    String        @default("") @map("device_name")
+  ipAddress     String        @default("") @map("ip_address")
+  // true or null, never false: unique then means "at most one admin"
+  isAdmin       Boolean?      @unique @map("is_admin")
+  rememberUntil DateTime?     @map("remember_until") @db.Timestamptz(3)
+  lastActiveAt  DateTime      @default(now()) @map("last_active_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  sessions      UserSession[]
+
+  @@map("trusted_devices")
 }
 
 model TotpBackupCode {

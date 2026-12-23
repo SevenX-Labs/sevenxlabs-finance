@@ -63,6 +63,22 @@ code for the Workspace vault.
    if it is empty, nobody does. Changing `VAULT_SECRET` makes saved vault
    passwords unreadable and backup codes invalid.
 
+4. **Admin device** – run this *before* deploying code that uses it, or every
+   API route fails on the missing column:
+
+   ```bash
+   npx prisma db execute --file prisma/sql/admin-devices.sql
+   ```
+
+   Set `ADMIN_PIN` (6 digits). The first device to enter it under Settings →
+   Admin becomes the only admin device: it sees every device of every user, can
+   sign them out, and can hand the role over. Removing a device signs it out;
+   to keep someone out, also take them off `ALLOWED_EMAILS`.
+
+   Lost the admin device? Set `FORCE_ADMIN_RESET=true`, redeploy, enter the PIN
+   on the new device, then **remove the variable and redeploy**. While it is
+   set, anyone signed in who knows the PIN can take the role.
+
 Passkeys are bound to the RP ID, so they don't work on `localhost` or on Vercel
 preview URLs with these settings. Use the email link there (add the URL to the
 redirect list), or a separate Supabase project with RP ID `localhost`.

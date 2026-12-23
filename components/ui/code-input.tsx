@@ -14,6 +14,7 @@ export function CodeInput({
   disabled,
   invalid,
   autoFocus,
+  masked,
 }: {
   value: string;
   onChange: (code: string) => void;
@@ -21,14 +22,16 @@ export function CodeInput({
   disabled?: boolean;
   invalid?: boolean;
   autoFocus?: boolean;
+  /** For a fixed PIN: hide the digits and don't offer one-time codes. */
+  masked?: boolean;
 }) {
   return (
     <div className={`relative mx-auto w-fit ${invalid ? "animate-shake" : ""}`}>
       <input
         type="text"
         inputMode="numeric"
-        autoComplete="one-time-code"
-        aria-label="6-digit code"
+        autoComplete={masked ? "off" : "one-time-code"}
+        aria-label={masked ? "6-digit PIN" : "6-digit code"}
         aria-invalid={invalid}
         autoFocus={autoFocus}
         disabled={disabled}
@@ -51,7 +54,7 @@ export function CodeInput({
                 : "border-zinc-200 [input:focus~div>&[data-next=true]]:border-accent-600 [input:focus~div>&[data-next=true]]:ring-1 [input:focus~div>&[data-next=true]]:ring-accent-600"
             }`}
           >
-            {value[i] ?? ""}
+            {value[i] ? (masked ? "•" : value[i]) : ""}
           </span>
         ))}
       </div>

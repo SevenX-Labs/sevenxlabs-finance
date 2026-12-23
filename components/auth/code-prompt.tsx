@@ -8,11 +8,13 @@ export function CodePrompt({
   onSubmit,
   autoFocus,
   allowBackupCode = true,
+  masked,
 }: {
   /** Returns an error message, or null on success. */
   onSubmit: (code: string) => Promise<string | null>;
   autoFocus?: boolean;
   allowBackupCode?: boolean;
+  masked?: boolean;
 }) {
   const [code, setCode] = useState("");
   const [useBackup, setUseBackup] = useState(false);
@@ -60,6 +62,7 @@ export function CodePrompt({
           disabled={busy}
           invalid={Boolean(error)}
           autoFocus={autoFocus}
+          masked={masked}
         />
       )}
       <p role="alert" className="mt-2 min-h-5 text-center text-[12.5px] text-rose-600">

@@ -2,6 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isEmailAllowed } from "@/lib/auth/allowlist";
 import {
+  DEVICE_COOKIE,
+  deviceCookieOptions,
+  parseDeviceId,
+} from "@/lib/auth/device-cookie";
+import {
   SUPABASE_ANON_KEY,
   SUPABASE_URL,
   isSupabaseConfigured,
@@ -52,6 +57,12 @@ export async function proxy(request: NextRequest) {
       )
     );
   }
+
+  const deviceId =
+    parseDeviceId(request.cookies.get(DEVICE_COOKIE)?.value) ??
+    crypto.randomUUID();
+  response.cookies.set(DEVICE_COOKIE, deviceId, deviceCookieOptions);
+
   if (pathname === "/auth/callback") return response;
   if (pathname === "/auth/login") {
     return signedIn

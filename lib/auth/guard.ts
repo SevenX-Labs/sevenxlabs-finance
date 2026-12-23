@@ -5,12 +5,15 @@ import { requestMeta } from "@/lib/audit";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { isEmailAllowed } from "./allowlist";
+import { isAdminDevice, registerDevice } from "./devices";
 import { isVaultUnlocked } from "./vault-cookie";
 
 export interface AuthContext {
   userId: string;
   email: string;
   sessionId: string;
+  /** trusted_devices row id; null until the browser has a device cookie. */
+  deviceId: string | null;
   /** Unix seconds of the most recent sign-in or MFA step in this session. */
   authenticatedAt: number;
   /** True once an authenticator code was entered in this session (AAL2). */
@@ -28,11 +31,12 @@ const TOUCH_INTERVAL_MS = 60_000;
 /**
  * Every API route calls this first. Returns the caller, or the response to
  * send back:
- *   401 unauthenticated / revoked, 403 not on the allow-list,
+ *   401 unauthenticated / revoked, 403 not on the allow-list or (with
+ *   `admin`) not the admin device,
  *   423 session locked or vault locked.
  */
 export async function authorize(
-  options: { allowLocked?: boolean; vault?: boolean } = {}
+  options: { allowLocked?: boolean; vault?: boolean; admin?: boolean } = {}
 ): Promise<AuthContext | NextResponse> {
   if (!isSupabaseConfigured) {
     return deny(503, "auth_not_configured", "Sign-in is not configured.");
@@ -72,14 +76,36 @@ export async function authorize(
     if (session.lockedAt && !options.allowLocked) {
       return deny(423, "session_locked", "Session is locked.");
     }
+    // Here rather than in the sign-in handlers: passkey sign-ins go straight to
+    // Supabase, and sessions from before this feature need a device too
+    let deviceId = session.deviceId;
+    if (!deviceId) {
+      deviceId = await registerDevice(userId, claims.email ?? "");
+      if (deviceId) {
+        await prisma.userSession.update({
+          where: { id: sessionId },
+          data: { deviceId },
+        });
+      }
+    }
+    if (options.admin && !(await isAdminDevice(deviceId))) {
+      return deny(403, "not_admin_device", "This is not the admin device.");
+    }
     if (options.vault && !(await isVaultUnlocked(sessionId))) {
       return deny(423, "vault_locked", "Vault is locked.");
     }
     if (Date.now() - session.lastActiveAt.getTime() > TOUCH_INTERVAL_MS) {
+      const lastActiveAt = new Date();
       await prisma.userSession.update({
         where: { id: sessionId },
-        data: { lastActiveAt: new Date() },
+        data: { lastActiveAt },
       });
+      if (deviceId) {
+        await prisma.trustedDevice.updateMany({
+          where: { id: deviceId },
+          data: { lastActiveAt },
+        });
+      }
     }
 
     const amr = (claims.amr ?? []) as (string | { timestamp?: number })[];
@@ -91,6 +117,7 @@ export async function authorize(
       userId,
       email: claims.email ?? "",
       sessionId,
+      deviceId,
       authenticatedAt,
       elevated: claims.aal === "aal2",
     };

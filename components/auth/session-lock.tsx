@@ -12,15 +12,16 @@ export function SessionLock({
 }: {
   name: string;
   email: string;
-  onUnlock: () => Promise<PasskeyResult>;
+  onUnlock: (remember: boolean) => Promise<PasskeyResult>;
 }) {
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const unlock = async () => {
     setBusy(true);
     setMessage(null);
-    const result = await onUnlock();
+    const result = await onUnlock(remember);
     if (!result.ok) setMessage(result.error);
     setBusy(false);
   };
@@ -71,7 +72,17 @@ export function SessionLock({
           <Fingerprint className="h-5 w-5" />
           {busy ? "Waiting…" : "Unlock with passkey"}
         </button>
-        <p role="status" className="mt-3 min-h-5 text-[12.5px] text-zinc-600">
+        <label className="mt-2 flex min-h-10 cursor-pointer items-center justify-center gap-2 text-[13px] text-zinc-600">
+          <input
+            type="checkbox"
+            checked={remember}
+            disabled={busy}
+            onChange={(e) => setRemember(e.target.checked)}
+            className="h-4 w-4 accent-accent-600"
+          />
+          Don&apos;t auto-lock this device for 30 days
+        </label>
+        <p role="status" className="mt-1 min-h-5 text-[12.5px] text-zinc-600">
           {message}
         </p>
         <div className="mt-2 flex flex-col gap-1 text-[13px] font-medium text-zinc-500">
