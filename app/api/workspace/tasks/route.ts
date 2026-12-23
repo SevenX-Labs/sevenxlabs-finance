@@ -10,14 +10,21 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const collectionId = String(body.collectionId ?? "").trim();
     const title = String(body.title ?? "").trim();
-    const priority: "low" | "medium" | "high" =
-      body.priority === "low" || body.priority === "high"
+    const priority: "low" | "medium" | "high" | "urgent" =
+      body.priority === "low" ||
+      body.priority === "high" ||
+      body.priority === "urgent"
         ? body.priority
         : "medium";
-    const status: "todo" | "in_progress" | "done" =
-      body.status === "in_progress" || body.status === "done"
+    const status: "todo" | "in_progress" | "review" | "done" =
+      body.status === "in_progress" ||
+      body.status === "review" ||
+      body.status === "done"
         ? body.status
         : "todo";
+    const position = Number.isFinite(Number(body.position))
+      ? Math.round(Number(body.position))
+      : 0;
     const dueDate = body.dueDate
       ? new Date(`${String(body.dueDate).slice(0, 10)}T12:00:00Z`)
       : null;
@@ -30,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     const created = await prisma.workspaceTask.create({
-      data: { collectionId, title, status, priority, dueDate },
+      data: { collectionId, title, status, priority, position, dueDate },
     });
 
     return NextResponse.json(
@@ -40,8 +47,10 @@ export async function POST(request: NextRequest) {
         title: created.title,
         status: created.status,
         priority: created.priority,
+        position: created.position,
         dueDate: created.dueDate ? created.dueDate.toISOString() : null,
         createdAt: created.createdAt.toISOString(),
+        updatedAt: created.updatedAt.toISOString(),
       },
       { status: 201 }
     );

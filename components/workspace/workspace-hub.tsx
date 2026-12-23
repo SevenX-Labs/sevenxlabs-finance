@@ -6,7 +6,6 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  CheckSquare,
   Circle,
   Clock,
   Copy,
@@ -17,16 +16,17 @@ import {
   LayoutGrid,
   Link2,
   List,
-  NotebookPen,
   Plus,
   ReceiptText,
   Search,
-  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
 import type {
   CollectionKind,
+  RetainerCycle,
+  RetainerPayment,
+  RetainerPaymentStatus,
   TaskPriority,
   TaskStatus,
   WorkspaceCollection,
@@ -39,6 +39,15 @@ import { Card } from "@/components/ui/card";
 import { VaultGate } from "@/components/auth/vault-gate";
 import { VaultSection } from "@/components/workspace/vault-section";
 import { NoteCard, NoteEditorForm } from "@/components/workspace/note-card";
+import { CollectionCard } from "@/components/workspace/collection-card";
+import {
+  RetainerDetailTab,
+  RetainerOverviewWidget,
+} from "@/components/workspace/retainer-panel";
+import {
+  formatShortDate,
+  isTaskOverdue,
+} from "@/lib/workspace-helpers";
 
 interface WorkspaceHubProps {
   activeSection: WorkspaceSectionId;
@@ -63,14 +72,16 @@ const KIND_LABELS: Record<CollectionKind, string> = {
 };
 
 const PRIORITY_STYLES: Record<TaskPriority, string> = {
-  high: "bg-rose-50 text-rose-700 border-rose-200/80",
-  medium: "bg-amber-50 text-amber-700 border-amber-200/80",
+  urgent: "bg-red-50 text-red-700 border-red-200/90",
+  high: "bg-orange-50 text-orange-700 border-orange-200/80",
+  medium: "bg-blue-50 text-blue-700 border-blue-200/80",
   low: "bg-zinc-100 text-zinc-600 border-zinc-200/80",
 };
 
 const STATUS_NEXT: Record<TaskStatus, TaskStatus> = {
   todo: "in_progress",
-  in_progress: "done",
+  in_progress: "review",
+  review: "done",
   done: "todo",
 };
 
@@ -83,26 +94,18 @@ const STATUS_META: Record<
     badge: "bg-zinc-100 text-zinc-700 border-zinc-200",
   },
   in_progress: {
-    label: "Doing",
+    label: "In Progress",
     badge: "bg-blue-50 text-blue-700 border-blue-200/80",
+  },
+  review: {
+    label: "Review",
+    badge: "bg-amber-50 text-amber-700 border-amber-200/80",
   },
   done: {
     label: "Done",
     badge: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
   },
 };
-
-function formatShortDate(iso?: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 function getFaviconUrl(url: string): string | null {
   try {
@@ -111,11 +114,6 @@ function getFaviconUrl(url: string): string | null {
   } catch {
     return null;
   }
-}
-
-function isTaskOverdue(task: WorkspaceTask): boolean {
-  if (task.status === "done" || !task.dueDate) return false;
-  return new Date(task.dueDate).getTime() < Date.now() - 86400000;
 }
 
 export function WorkspaceHub({
@@ -128,18 +126,25 @@ export function WorkspaceHub({
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<
-    "tasks" | "notes" | "links" | "vault"
+    "tasks" | "notes" | "links" | "vault" | "retainer"
   >("tasks");
   const [showNewCol, setShowNewCol] = useState(false);
+  const [generatingRetainers, setGeneratingRetainers] = useState(false);
 
-  // Task quick add state
+  // Task quick add & filter state
   const [taskTitle, setTaskTitle] = useState("");
   const [taskPriority, setTaskPriority] = useState<TaskPriority>("medium");
   const [taskDue, setTaskDue] = useState("");
   const [taskTargetCol, setTaskTargetCol] = useState("");
   const [taskFilter, setTaskFilter] = useState<"all" | TaskStatus>("all");
+  const [taskClientFilter, setTaskClientFilter] = useState<string>("all");
+  const [taskPriorityFilter, setTaskPriorityFilter] = useState<"all" | TaskPriority>("all");
+  const [taskTimeframeFilter, setTaskTimeframeFilter] = useState<
+    "all" | "today" | "this_week" | "this_month" | "overdue"
+  >("all");
   const [taskViewMode, setTaskViewMode] = useState<"list" | "kanban">("list");
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const [dropColumnId, setDropColumnId] = useState<TaskStatus | null>(null);
   const [collectionSearch, setCollectionSearch] = useState("");
   const [noteSearch, setNoteSearch] = useState("");
 
@@ -617,6 +622,181 @@ export function WorkspaceHub({
     return true;
   };
 
+  // Retainer mutations
+  const handleUpdateRetainer = async (
+    collectionId: string,
+    payload: {
+      retainerAmount: number;
+      retainerCycle: RetainerCycle;
+      retainerDueDay: number;
+    }
+  ): Promise<boolean> => {
+    const res = await fetch(`/api/workspace/collections/${collectionId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      onShowToast("Failed to update retainer settings");
+      return false;
+    }
+    const updated = await res.json();
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === collectionId
+          ? {
+              ...c,
+              retainerAmount: updated.retainerAmount,
+              retainerCycle: updated.retainerCycle,
+              retainerDueDay: updated.retainerDueDay,
+              updatedAt: updated.updatedAt,
+            }
+          : c
+      )
+    );
+    onShowToast("Retainer settings saved");
+    return true;
+  };
+
+  const handleRecordPayment = async (payload: {
+    collectionId: string;
+    amount: number;
+    dueDate: string;
+    paidDate: string | null;
+    status: RetainerPaymentStatus;
+    paymentMethod: string;
+    referenceNumber: string;
+    notes: string;
+  }): Promise<boolean> => {
+    const res = await fetch("/api/workspace/retainers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      onShowToast("Failed to record payment");
+      return false;
+    }
+    const created = (await res.json()) as RetainerPayment;
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === payload.collectionId
+          ? { ...c, retainerPayments: [created, ...(c.retainerPayments ?? [])] }
+          : c
+      )
+    );
+    onShowToast("Payment recorded");
+    return true;
+  };
+
+  const handleUpdatePayment = async (
+    paymentId: string,
+    collectionId: string,
+    patch: {
+      status?: RetainerPaymentStatus;
+      paidDate?: string | null;
+      paymentMethod?: string;
+      referenceNumber?: string;
+      notes?: string;
+    }
+  ): Promise<boolean> => {
+    const res = await fetch(`/api/workspace/retainers/${paymentId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      onShowToast("Failed to update payment");
+      return false;
+    }
+    const updated = (await res.json()) as RetainerPayment;
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === collectionId
+          ? {
+              ...c,
+              retainerPayments: (c.retainerPayments ?? []).map((p) =>
+                p.id === paymentId ? updated : p
+              ),
+            }
+          : c
+      )
+    );
+    onShowToast("Payment updated");
+    return true;
+  };
+
+  const handleDeletePayment = async (
+    collectionId: string,
+    paymentId: string
+  ) => {
+    const res = await fetch(`/api/workspace/retainers/${paymentId}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      onShowToast("Failed to delete payment");
+      return;
+    }
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === collectionId
+          ? {
+              ...c,
+              retainerPayments: (c.retainerPayments ?? []).filter(
+                (p) => p.id !== paymentId
+              ),
+            }
+          : c
+      )
+    );
+    onShowToast("Payment removed");
+  };
+
+  const handleGenerateMonthlyRetainers = async () => {
+    setGeneratingRetainers(true);
+    try {
+      const res = await fetch("/api/workspace/retainers/generate", {
+        method: "POST",
+      });
+      if (!res.ok) {
+        onShowToast("Failed to sync monthly retainers");
+        return;
+      }
+      const data = (await res.json()) as {
+        created: number;
+        markedOverdue: number;
+      };
+      const refresh = await fetch("/api/workspace/collections", {
+        cache: "no-store",
+      });
+      if (refresh.ok) {
+        const refreshed = (await refresh.json()) as WorkspaceCollection[];
+        setCollections(refreshed);
+      }
+      onShowToast(
+        `Synced: ${data.created} added, ${data.markedOverdue} marked overdue`
+      );
+    } finally {
+      setGeneratingRetainers(false);
+    }
+  };
+
+  // Keyboard shortcut: B toggles List / Kanban on Tasks view
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (activeSection !== "tasks") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() === "b") {
+        setTaskViewMode((prev) => (prev === "list" ? "kanban" : "list"));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeSection]);
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -697,6 +877,7 @@ export function WorkspaceHub({
               id: "vault" as const,
               label: `Vault (${col.secretCount ?? col.secrets.length})`,
             },
+            { id: "retainer" as const, label: "Retainer" },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -737,6 +918,7 @@ export function WorkspaceHub({
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
+                <option value="urgent">Urgent</option>
               </select>
               <input
                 type="date"
@@ -1031,6 +1213,15 @@ export function WorkspaceHub({
             />
           </VaultGate>
         )}
+        {detailTab === "retainer" && (
+          <RetainerDetailTab
+            collection={col}
+            onUpdateRetainer={handleUpdateRetainer}
+            onRecordPayment={handleRecordPayment}
+            onUpdatePayment={handleUpdatePayment}
+            onDeletePayment={handleDeletePayment}
+          />
+        )}
         {activeTask && (
           <TaskDetailModal
             task={activeTask.task}
@@ -1131,65 +1322,34 @@ export function WorkspaceHub({
           </div>
         </header>
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleCols.map((col) => {
-            const openTasks = col.tasks.filter((t) => t.status !== "done").length;
-            return (
-              <Card
-                key={col.id}
-                hover
-                onClick={() => {
-                  setSelectedId(col.id);
-                  setDetailTab("tasks");
-                }}
-                className="group relative flex w-full flex-col justify-between overflow-hidden p-5 hover:-translate-y-0.5"
-              >
-                <div
-                  className="absolute inset-x-0 top-0 h-1"
-                  style={{ backgroundColor: col.color }}
-                />
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: col.color }}
-                      />
-                      <h2 className="text-[17px] font-bold text-zinc-950">
-                        {col.name}
-                      </h2>
-                    </div>
-                    <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-600">
-                      {KIND_LABELS[col.kind]}
-                    </span>
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-[13px] text-zinc-500">
-                    {col.description || "Tasks, meeting notes & links"}
-                  </p>
-                </div>
+        <RetainerOverviewWidget
+          collections={collections}
+          onSelectCollection={(id) => {
+            setSelectedId(id);
+            setDetailTab("retainer");
+          }}
+          onGenerateMonthly={handleGenerateMonthlyRetainers}
+          generating={generatingRetainers}
+        />
 
-                <div className="mt-5 grid grid-cols-4 gap-2 border-t border-zinc-100 pt-3.5 text-[11.5px] font-medium text-zinc-600">
-                  <div className="flex items-center gap-1">
-                    <CheckSquare className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>{openTasks}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <NotebookPen className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>{col.notes.length}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Link2 className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>{col.links.length}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{col.secretCount ?? col.secrets.length}</span>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleCols.map((col) => (
+            <CollectionCard
+              key={col.id}
+              collection={col}
+              onClick={() => {
+                setSelectedId(col.id);
+                setDetailTab("tasks");
+              }}
+            />
+          ))}
         </section>
+
+        {visibleCols.length === 0 && (
+          <Card className="py-12 text-center text-[14px] text-zinc-500">
+            No collections match your search.
+          </Card>
+        )}
 
         {showNewCol && (
           <NewCollectionModal
@@ -1201,16 +1361,78 @@ export function WorkspaceHub({
     );
   }
 
-  // ALL TASKS view (List + Kanban Drag-and-Drop)
+  // ALL TASKS view (List + 4-column Kanban Drag-and-Drop + Filters)
   if (activeSection === "tasks") {
     const doneCount = allTasks.filter((t) => t.status === "done").length;
-    const visibleTasks = allTasks.filter((t) =>
+
+    const now = new Date();
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date(now);
+    todayEnd.setHours(23, 59, 59, 999);
+    const weekEnd = new Date(todayStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+
+    const filteredTasks = allTasks.filter((t) => {
+      if (taskClientFilter !== "all" && t.collectionId !== taskClientFilter) {
+        return false;
+      }
+      if (taskPriorityFilter !== "all" && t.priority !== taskPriorityFilter) {
+        return false;
+      }
+      if (taskTimeframeFilter !== "all") {
+        if (taskTimeframeFilter === "overdue") {
+          if (!isTaskOverdue(t)) return false;
+        } else {
+          if (!t.dueDate) return false;
+          const due = new Date(t.dueDate).getTime();
+          if (taskTimeframeFilter === "today") {
+            if (due < todayStart.getTime() || due > todayEnd.getTime()) return false;
+          } else if (taskTimeframeFilter === "this_week") {
+            if (due < todayStart.getTime() || due > weekEnd.getTime()) return false;
+          } else if (taskTimeframeFilter === "this_month") {
+            if (due < todayStart.getTime() || due > monthEnd.getTime()) return false;
+          }
+        }
+      }
+      return true;
+    });
+
+    const visibleTasks = filteredTasks.filter((t) =>
       taskFilter === "all" ? true : t.status === taskFilter
     );
-    const kanbanColumns: { id: TaskStatus; label: string; dot: string }[] = [
-      { id: "todo", label: "To Do", dot: "bg-zinc-400" },
-      { id: "in_progress", label: "Doing", dot: "bg-blue-500" },
-      { id: "done", label: "Done", dot: "bg-emerald-500" },
+
+    const kanbanColumns: {
+      id: TaskStatus;
+      label: string;
+      dot: string;
+      borderAccent: string;
+    }[] = [
+      {
+        id: "todo",
+        label: "To Do",
+        dot: "bg-zinc-400",
+        borderAccent: "border-t-zinc-300",
+      },
+      {
+        id: "in_progress",
+        label: "In Progress",
+        dot: "bg-blue-500",
+        borderAccent: "border-t-blue-400",
+      },
+      {
+        id: "review",
+        label: "Review",
+        dot: "bg-amber-500",
+        borderAccent: "border-t-amber-400",
+      },
+      {
+        id: "done",
+        label: "Done",
+        dot: "bg-emerald-500",
+        borderAccent: "border-t-emerald-400",
+      },
     ];
 
     return (
@@ -1290,6 +1512,7 @@ export function WorkspaceHub({
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
+              <option value="urgent">Urgent</option>
             </select>
             <input
               type="date"
@@ -1306,70 +1529,138 @@ export function WorkspaceHub({
             </button>
           </form>
 
+          {/* Filter bar (shared between List and Kanban views) */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3.5">
+            <select
+              value={taskClientFilter}
+              onChange={(e) => setTaskClientFilter(e.target.value)}
+              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-zinc-700"
+              aria-label="Filter by client"
+            >
+              <option value="all">All Clients</option>
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={taskPriorityFilter}
+              onChange={(e) =>
+                setTaskPriorityFilter(e.target.value as "all" | TaskPriority)
+              }
+              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-zinc-700"
+              aria-label="Filter by priority"
+            >
+              <option value="all">All Priorities</option>
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <select
+              value={taskTimeframeFilter}
+              onChange={(e) =>
+                setTaskTimeframeFilter(
+                  e.target.value as
+                    | "all"
+                    | "today"
+                    | "this_week"
+                    | "this_month"
+                    | "overdue"
+                )
+              }
+              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-zinc-700"
+              aria-label="Filter by timeframe"
+            >
+              <option value="all">All Dates</option>
+              <option value="today">Today</option>
+              <option value="this_week">This Week</option>
+              <option value="this_month">This Month</option>
+              <option value="overdue">Overdue</option>
+            </select>
+            {(taskClientFilter !== "all" ||
+              taskPriorityFilter !== "all" ||
+              taskTimeframeFilter !== "all") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTaskClientFilter("all");
+                  setTaskPriorityFilter("all");
+                  setTaskTimeframeFilter("all");
+                }}
+                className="rounded-lg px-2.5 py-1.5 text-[12px] font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                Clear filters
+              </button>
+            )}
+            <span className="ml-auto hidden text-[11px] text-zinc-400 sm:inline">
+              Press <kbd className="rounded border border-zinc-200 bg-zinc-50 px-1 font-mono">B</kbd> to switch view
+            </span>
+          </div>
+
           {taskViewMode === "kanban" ? (
-            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-              {kanbanColumns.map((col) => {
-                const colTasks = allTasks.filter((t) => t.status === col.id);
-                return (
-                  <div
-                    key={col.id}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => {
-                      if (draggingTaskId) {
-                        void handleMoveTaskStatus(draggingTaskId, col.id);
-                        setDraggingTaskId(null);
-                      }
-                    }}
-                    className="flex min-h-[220px] flex-col rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3.5"
-                  >
-                    <div className="mb-3 flex items-center justify-between px-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${col.dot}`} />
-                        <span className="text-[13px] font-bold text-zinc-800">
-                          {col.label}
+            <div className="mt-4 overflow-x-auto pb-2">
+              <div className="grid min-w-[960px] grid-cols-4 gap-3.5 xl:min-w-0">
+                {kanbanColumns.map((col) => {
+                  const colTasks = filteredTasks.filter(
+                    (t) => t.status === col.id
+                  );
+                  const isOver = dropColumnId === col.id;
+                  return (
+                    <div
+                      key={col.id}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dropColumnId !== col.id) setDropColumnId(col.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dropColumnId === col.id) setDropColumnId(null);
+                      }}
+                      onDrop={() => {
+                        if (draggingTaskId) {
+                          void handleMoveTaskStatus(draggingTaskId, col.id);
+                          setDraggingTaskId(null);
+                        }
+                        setDropColumnId(null);
+                      }}
+                      className={`flex min-h-[320px] flex-col rounded-2xl border border-t-4 bg-zinc-50/70 p-3 transition-colors ${col.borderAccent} ${
+                        isOver
+                          ? "border-indigo-300 bg-indigo-50/40 ring-2 ring-indigo-200"
+                          : "border-zinc-200/80"
+                      }`}
+                    >
+                      <div className="mb-3 flex items-center justify-between px-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`h-2 w-2 rounded-full ${col.dot}`} />
+                          <span className="text-[13px] font-bold text-zinc-800">
+                            {col.label}
+                          </span>
+                        </div>
+                        <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-500 ring-1 ring-zinc-200/70">
+                          {colTasks.length}
                         </span>
                       </div>
-                      <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-500 ring-1 ring-zinc-200/70">
-                        {colTasks.length}
-                      </span>
-                    </div>
 
-                    <div className="space-y-2.5">
-                      {colTasks.map((task) => {
-                        const overdue = isTaskOverdue(task);
-                        return (
-                          <div
-                            key={task.id}
-                            draggable
-                            onDragStart={() => setDraggingTaskId(task.id)}
-                            onDragEnd={() => setDraggingTaskId(null)}
-                            className={`cursor-grab rounded-xl border bg-white p-3.5 shadow-xs transition-all active:cursor-grabbing ${
-                              overdue
-                                ? "border-rose-200 ring-1 ring-rose-100"
-                                : "border-zinc-200/80 hover:border-zinc-300"
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setActiveTask({
-                                    task,
-                                    mode: "view",
-                                    collectionName: task.collectionName,
-                                    collectionColor: task.collectionColor,
-                                    collectionKind: task.collectionKind,
-                                  })
-                                }
-                                className={`min-w-0 text-left text-[13.5px] font-semibold hover:underline ${
-                                  task.status === "done"
-                                    ? "text-zinc-400 line-through"
-                                    : "text-zinc-900"
-                                }`}
-                              >
-                                {task.title}
-                              </button>
-                              <div className="flex shrink-0 items-center gap-0.5">
+                      <div className="space-y-2.5">
+                        {colTasks.map((task) => {
+                          const overdue = isTaskOverdue(task);
+                          return (
+                            <div
+                              key={task.id}
+                              draggable
+                              onDragStart={() => setDraggingTaskId(task.id)}
+                              onDragEnd={() => {
+                                setDraggingTaskId(null);
+                                setDropColumnId(null);
+                              }}
+                              className={`cursor-grab rounded-xl border bg-white p-3.5 shadow-xs transition-all active:cursor-grabbing ${
+                                overdue
+                                  ? "border-rose-200 ring-1 ring-rose-100"
+                                  : "border-zinc-200/80 hover:border-zinc-300 hover:shadow-sm"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1381,90 +1672,112 @@ export function WorkspaceHub({
                                       collectionKind: task.collectionKind,
                                     })
                                   }
-                                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
-                                  aria-label="View task"
-                                  title="Full view"
-                                >
-                                  <Eye className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setActiveTask({
-                                      task,
-                                      mode: "edit",
-                                      collectionName: task.collectionName,
-                                      collectionColor: task.collectionColor,
-                                      collectionKind: task.collectionKind,
-                                    })
-                                  }
-                                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
-                                  aria-label="Edit task"
-                                  title="Edit task"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleDeleteTask(task.collectionId, task.id)
-                                  }
-                                  className="rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
-                                  aria-label="Delete task"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600">
-                                <span
-                                  className="h-1.5 w-1.5 rounded-full"
-                                  style={{
-                                    backgroundColor: task.collectionColor,
-                                  }}
-                                />
-                                {task.collectionName}
-                              </span>
-                              <span
-                                className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold capitalize ${PRIORITY_STYLES[task.priority]}`}
-                              >
-                                {task.priority}
-                              </span>
-                              {task.dueDate ? (
-                                <span
-                                  className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
-                                    overdue
-                                      ? "bg-rose-50 text-rose-700"
-                                      : "bg-zinc-100 text-zinc-500"
+                                  className={`min-w-0 text-left text-[13.5px] font-semibold hover:underline ${
+                                    task.status === "done"
+                                      ? "text-zinc-400 line-through"
+                                      : "text-zinc-900"
                                   }`}
                                 >
-                                  {overdue ? "Overdue · " : ""}
-                                  {formatShortDate(task.dueDate)}
+                                  {task.title}
+                                </button>
+                                <div className="flex shrink-0 items-center gap-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setActiveTask({
+                                        task,
+                                        mode: "view",
+                                        collectionName: task.collectionName,
+                                        collectionColor: task.collectionColor,
+                                        collectionKind: task.collectionKind,
+                                      })
+                                    }
+                                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                                    aria-label="View task"
+                                    title="Full view"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setActiveTask({
+                                        task,
+                                        mode: "edit",
+                                        collectionName: task.collectionName,
+                                        collectionColor: task.collectionColor,
+                                        collectionKind: task.collectionKind,
+                                      })
+                                    }
+                                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                                    aria-label="Edit task"
+                                    title="Edit task"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDeleteTask(task.collectionId, task.id)
+                                    }
+                                    className="rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                                    aria-label="Delete task"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600">
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full"
+                                    style={{
+                                      backgroundColor: task.collectionColor,
+                                    }}
+                                  />
+                                  {task.collectionName}
                                 </span>
-                              ) : null}
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold capitalize ${PRIORITY_STYLES[task.priority]}`}
+                                >
+                                  {task.priority}
+                                </span>
+                                {task.dueDate ? (
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
+                                      overdue
+                                        ? "bg-rose-50 text-rose-700"
+                                        : "bg-zinc-100 text-zinc-500"
+                                    }`}
+                                  >
+                                    {overdue ? "Overdue · " : ""}
+                                    {formatShortDate(task.dueDate)}
+                                  </span>
+                                ) : null}
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                      {colTasks.length === 0 && (
-                        <p className="py-8 text-center text-[12px] text-zinc-400">
-                          Drop a task here
-                        </p>
-                      )}
+                          );
+                        })}
+                        {colTasks.length === 0 && (
+                          <p className="py-10 text-center text-[12px] text-zinc-400">
+                            No tasks in {col.label}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <>
-              <div className="mt-4 inline-flex items-center rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1">
+              <div className="mt-4 inline-flex flex-wrap items-center rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1">
                 {(
                   [
-                    { id: "all", label: `All (${allTasks.length})` },
+                    { id: "all", label: `All (${filteredTasks.length})` },
                     { id: "todo", label: "To Do" },
-                    { id: "in_progress", label: "Doing" },
+                    { id: "in_progress", label: "In Progress" },
+                    { id: "review", label: "Review" },
                     { id: "done", label: "Done" },
                   ] as const
                 ).map((f) => (
@@ -2142,7 +2455,8 @@ function TaskDetailModal({
                   className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
                 >
                   <option value="todo">To Do</option>
-                  <option value="in_progress">Doing</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="review">Review</option>
                   <option value="done">Done</option>
                 </select>
               </div>
@@ -2159,6 +2473,7 @@ function TaskDetailModal({
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
                   <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
                 </select>
               </div>
 

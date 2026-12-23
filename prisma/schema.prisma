@@ -27,6 +27,7 @@ enum CollectionKind {
 enum TaskStatus {
   todo
   in_progress
+  review
   done
 }
 
@@ -34,6 +35,20 @@ enum TaskPriority {
   low
   medium
   high
+  urgent
+}
+
+enum RetainerCycle {
+  monthly
+  quarterly
+  yearly
+}
+
+enum RetainerPaymentStatus {
+  pending
+  paid
+  overdue
+  partial
 }
 
 model Invoice {
@@ -73,19 +88,44 @@ model Expense {
 }
 
 model Collection {
-  id          String            @id @default(cuid())
-  name        String            @unique
-  description String            @default("")
-  color       String            @default("#09090B")
-  kind        CollectionKind    @default(client)
-  tasks       WorkspaceTask[]
-  notes       WorkspaceNote[]
-  links       WorkspaceLink[]
-  secrets     WorkspaceSecret[]
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  id               String            @id @default(cuid())
+  name             String            @unique
+  description      String            @default("")
+  color            String            @default("#09090B")
+  kind             CollectionKind    @default(client)
+  retainerAmount   Int               @default(0)
+  retainerCurrency String            @default("INR")
+  retainerDueDay   Int               @default(1)
+  retainerCycle    RetainerCycle     @default(monthly)
+  tasks            WorkspaceTask[]
+  notes            WorkspaceNote[]
+  links            WorkspaceLink[]
+  secrets          WorkspaceSecret[]
+  retainerPayments RetainerPayment[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   @@index([kind])
+}
+
+model RetainerPayment {
+  id              String                @id @default(cuid())
+  collectionId    String
+  collection      Collection            @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  amount          Int
+  currency        String                @default("INR")
+  dueDate         DateTime
+  paidDate        DateTime?
+  status          RetainerPaymentStatus @default(pending)
+  paymentMethod   String                @default("bank_transfer")
+  referenceNumber String                @default("")
+  notes           String                @default("")
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([collectionId])
+  @@index([status])
+  @@index([dueDate])
 }
 
 model WorkspaceTask {
@@ -95,12 +135,15 @@ model WorkspaceTask {
   title        String
   status       TaskStatus   @default(todo)
   priority     TaskPriority @default(medium)
+  position     Int          @default(0)
   dueDate      DateTime?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
   @@index([collectionId])
   @@index([status])
+  @@index([collectionId, status])
+  @@index([dueDate])
 }
 
 model WorkspaceNote {

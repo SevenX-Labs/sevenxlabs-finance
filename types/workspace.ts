@@ -9,9 +9,28 @@ export type WorkspaceSectionId =
 
 export type CollectionKind = "client" | "internal" | "custom";
 
-export type TaskStatus = "todo" | "in_progress" | "done";
+export type TaskStatus = "todo" | "in_progress" | "review" | "done";
 
-export type TaskPriority = "low" | "medium" | "high";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+
+export type RetainerCycle = "monthly" | "quarterly" | "yearly";
+
+export type RetainerPaymentStatus = "pending" | "paid" | "overdue" | "partial";
+
+export interface RetainerPayment {
+  id: string;
+  collectionId: string;
+  amount: number;
+  currency: string;
+  dueDate: string;
+  paidDate: string | null;
+  status: RetainerPaymentStatus;
+  paymentMethod: string;
+  referenceNumber: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface WorkspaceTask {
   id: string;
@@ -19,8 +38,10 @@ export interface WorkspaceTask {
   title: string;
   status: TaskStatus;
   priority: TaskPriority;
+  position: number;
   dueDate: string | null;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface WorkspaceNote {
@@ -30,6 +51,7 @@ export interface WorkspaceNote {
   content: string;
   noteDate: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface WorkspaceLink {
@@ -48,6 +70,7 @@ export interface WorkspaceSecret {
   url: string;
   notes: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface WorkspaceCollection {
@@ -56,6 +79,11 @@ export interface WorkspaceCollection {
   description: string;
   color: string;
   kind: CollectionKind;
+  retainerAmount: number;
+  retainerCurrency: string;
+  retainerDueDay: number;
+  retainerCycle: RetainerCycle;
+  retainerPayments: RetainerPayment[];
   tasks: WorkspaceTask[];
   notes: WorkspaceNote[];
   links: WorkspaceLink[];
@@ -63,4 +91,5 @@ export interface WorkspaceCollection {
   /** Set only while the vault is locked, when `secrets` is withheld. */
   secretCount?: number;
   createdAt: string;
+  updatedAt?: string;
 }

@@ -14,8 +14,9 @@ export async function PATCH(
     const body = await request.json();
     const data: {
       title?: string;
-      status?: "todo" | "in_progress" | "done";
-      priority?: "low" | "medium" | "high";
+      status?: "todo" | "in_progress" | "review" | "done";
+      priority?: "low" | "medium" | "high" | "urgent";
+      position?: number;
       dueDate?: Date | null;
     } = {};
 
@@ -25,6 +26,7 @@ export async function PATCH(
     if (
       body.status === "todo" ||
       body.status === "in_progress" ||
+      body.status === "review" ||
       body.status === "done"
     ) {
       data.status = body.status;
@@ -32,9 +34,13 @@ export async function PATCH(
     if (
       body.priority === "low" ||
       body.priority === "medium" ||
-      body.priority === "high"
+      body.priority === "high" ||
+      body.priority === "urgent"
     ) {
       data.priority = body.priority;
+    }
+    if (body.position !== undefined && Number.isFinite(Number(body.position))) {
+      data.position = Math.round(Number(body.position));
     }
     if (body.dueDate !== undefined) {
       data.dueDate = body.dueDate
@@ -49,8 +55,10 @@ export async function PATCH(
       title: updated.title,
       status: updated.status,
       priority: updated.priority,
+      position: updated.position,
       dueDate: updated.dueDate ? updated.dueDate.toISOString() : null,
       createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
     });
   } catch (error) {
     console.error("PATCH /api/workspace/tasks/[id] failed:", error);

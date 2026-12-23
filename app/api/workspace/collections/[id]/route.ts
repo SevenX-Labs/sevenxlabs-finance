@@ -17,6 +17,10 @@ export async function PATCH(
       description?: string;
       color?: string;
       kind?: "client" | "internal" | "custom";
+      retainerAmount?: number;
+      retainerCurrency?: string;
+      retainerDueDay?: number;
+      retainerCycle?: "monthly" | "quarterly" | "yearly";
     } = {};
 
     if (typeof body.name === "string" && body.name.trim()) {
@@ -35,9 +39,40 @@ export async function PATCH(
     ) {
       data.kind = body.kind;
     }
+    if (body.retainerAmount !== undefined) {
+      data.retainerAmount = Math.max(0, Math.round(Number(body.retainerAmount) || 0));
+    }
+    if (typeof body.retainerCurrency === "string" && body.retainerCurrency.trim()) {
+      data.retainerCurrency = body.retainerCurrency.trim().toUpperCase();
+    }
+    if (body.retainerDueDay !== undefined) {
+      data.retainerDueDay = Math.max(
+        1,
+        Math.min(31, Math.round(Number(body.retainerDueDay) || 1))
+      );
+    }
+    if (
+      body.retainerCycle === "monthly" ||
+      body.retainerCycle === "quarterly" ||
+      body.retainerCycle === "yearly"
+    ) {
+      data.retainerCycle = body.retainerCycle;
+    }
 
     const updated = await prisma.collection.update({ where: { id }, data });
-    return NextResponse.json(updated);
+    return NextResponse.json({
+      id: updated.id,
+      name: updated.name,
+      description: updated.description,
+      color: updated.color,
+      kind: updated.kind,
+      retainerAmount: updated.retainerAmount,
+      retainerCurrency: updated.retainerCurrency,
+      retainerDueDay: updated.retainerDueDay,
+      retainerCycle: updated.retainerCycle,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    });
   } catch (error) {
     console.error("PATCH /api/workspace/collections/[id] failed:", error);
     return NextResponse.json(

@@ -9,15 +9,22 @@ function serializeCollection(col: {
   description: string;
   color: string;
   kind: "client" | "internal" | "custom";
+  retainerAmount: number;
+  retainerCurrency: string;
+  retainerDueDay: number;
+  retainerCycle: "monthly" | "quarterly" | "yearly";
   createdAt: Date;
+  updatedAt: Date;
   tasks: {
     id: string;
     collectionId: string;
     title: string;
-    status: "todo" | "in_progress" | "done";
-    priority: "low" | "medium" | "high";
+    status: "todo" | "in_progress" | "review" | "done";
+    priority: "low" | "medium" | "high" | "urgent";
+    position: number;
     dueDate: Date | null;
     createdAt: Date;
+    updatedAt: Date;
   }[];
   notes: {
     id: string;
@@ -26,6 +33,7 @@ function serializeCollection(col: {
     content: string;
     noteDate: Date;
     createdAt: Date;
+    updatedAt: Date;
   }[];
   links: {
     id: string;
@@ -42,6 +50,21 @@ function serializeCollection(col: {
     url: string;
     notes: string;
     createdAt: Date;
+    updatedAt: Date;
+  }[];
+  retainerPayments: {
+    id: string;
+    collectionId: string;
+    amount: number;
+    currency: string;
+    dueDate: Date;
+    paidDate: Date | null;
+    status: "pending" | "paid" | "overdue" | "partial";
+    paymentMethod: string;
+    referenceNumber: string;
+    notes: string;
+    createdAt: Date;
+    updatedAt: Date;
   }[];
 }) {
   return {
@@ -50,15 +73,22 @@ function serializeCollection(col: {
     description: col.description,
     color: col.color,
     kind: col.kind,
+    retainerAmount: col.retainerAmount,
+    retainerCurrency: col.retainerCurrency,
+    retainerDueDay: col.retainerDueDay,
+    retainerCycle: col.retainerCycle,
     createdAt: col.createdAt.toISOString(),
+    updatedAt: col.updatedAt.toISOString(),
     tasks: col.tasks.map((t) => ({
       id: t.id,
       collectionId: t.collectionId,
       title: t.title,
       status: t.status,
       priority: t.priority,
+      position: t.position,
       dueDate: t.dueDate ? t.dueDate.toISOString() : null,
       createdAt: t.createdAt.toISOString(),
+      updatedAt: t.updatedAt.toISOString(),
     })),
     notes: col.notes.map((n) => ({
       id: n.id,
@@ -67,6 +97,7 @@ function serializeCollection(col: {
       content: n.content,
       noteDate: n.noteDate.toISOString(),
       createdAt: n.createdAt.toISOString(),
+      updatedAt: n.updatedAt.toISOString(),
     })),
     links: col.links.map((l) => ({
       id: l.id,
@@ -83,6 +114,21 @@ function serializeCollection(col: {
       url: s.url,
       notes: s.notes,
       createdAt: s.createdAt.toISOString(),
+      updatedAt: s.updatedAt.toISOString(),
+    })),
+    retainerPayments: col.retainerPayments.map((p) => ({
+      id: p.id,
+      collectionId: p.collectionId,
+      amount: p.amount,
+      currency: p.currency,
+      dueDate: p.dueDate.toISOString(),
+      paidDate: p.paidDate ? p.paidDate.toISOString() : null,
+      status: p.status,
+      paymentMethod: p.paymentMethod,
+      referenceNumber: p.referenceNumber,
+      notes: p.notes,
+      createdAt: p.createdAt.toISOString(),
+      updatedAt: p.updatedAt.toISOString(),
     })),
   };
 }
@@ -94,9 +140,12 @@ export async function GET() {
   try {
     const collections = await prisma.collection.findMany({
       include: {
-        tasks: { orderBy: [{ status: "asc" }, { createdAt: "desc" }] },
+        tasks: {
+          orderBy: [{ status: "asc" }, { position: "asc" }, { createdAt: "desc" }],
+        },
         notes: { orderBy: { noteDate: "desc" } },
         links: { orderBy: { createdAt: "desc" } },
+        retainerPayments: { orderBy: { dueDate: "desc" } },
         // Never select encryptedPassword in list responses
         secrets: {
           select: {
@@ -107,6 +156,7 @@ export async function GET() {
             url: true,
             notes: true,
             createdAt: true,
+            updatedAt: true,
           },
           orderBy: { createdAt: "desc" },
         },
@@ -145,6 +195,15 @@ export async function POST(request: NextRequest) {
     const color = String(body.color ?? "#09090B").trim() || "#09090B";
     const kind: "client" | "internal" | "custom" =
       body.kind === "internal" || body.kind === "custom" ? body.kind : "client";
+    const retainerAmount = Math.max(0, Math.round(Number(body.retainerAmount) || 0));
+    const retainerDueDay = Math.max(
+      1,
+      Math.min(31, Math.round(Number(body.retainerDueDay) || 1))
+    );
+    const retainerCycle: "monthly" | "quarterly" | "yearly" =
+      body.retainerCycle === "quarterly" || body.retainerCycle === "yearly"
+        ? body.retainerCycle
+        : "monthly";
 
     if (!name) {
       return NextResponse.json(
@@ -154,11 +213,20 @@ export async function POST(request: NextRequest) {
     }
 
     const created = await prisma.collection.create({
-      data: { name, description, color, kind },
+      data: {
+        name,
+        description,
+        color,
+        kind,
+        retainerAmount,
+        retainerDueDay,
+        retainerCycle,
+      },
       include: {
         tasks: true,
         notes: true,
         links: true,
+        retainerPayments: true,
         secrets: {
           select: {
             id: true,
@@ -168,6 +236,7 @@ export async function POST(request: NextRequest) {
             url: true,
             notes: true,
             createdAt: true,
+            updatedAt: true,
           },
         },
       },
