@@ -51,10 +51,10 @@ code for the Workspace vault.
 
 2. **Supabase → Authentication**
    - *Passkeys*: enable; RP ID `sevenxlabs.in`, display name `SevenX Finance`,
-     origins `https://finance.sevenxlabs.in`. Changing the RP ID later
+     origins `https://app.sevenxlabs.in`. Changing the RP ID later
      invalidates every registered passkey.
-   - *URL Configuration*: site URL `https://finance.sevenxlabs.in`, redirect URL
-     `https://finance.sevenxlabs.in/auth/callback`.
+   - *URL Configuration*: site URL `https://app.sevenxlabs.in`, redirect URL
+     `https://app.sevenxlabs.in/auth/callback`.
    - *Providers → Email*: keep **Confirm email** on. Access is granted by email
      address, so addresses must be verified.
    - *Multi-Factor*: enable TOTP.
