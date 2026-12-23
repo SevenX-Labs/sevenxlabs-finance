@@ -14,6 +14,12 @@ import { hardNavigate } from "@/lib/auth/navigate";
 
 const goHome = () => hardNavigate("/");
 
+/** Read by /auth/callback, so skipping is only asked for once per browser. */
+const skip = () => {
+  document.cookie = "sx-passkey-offered=1; path=/; max-age=31536000; samesite=lax";
+  goHome();
+};
+
 export function PasskeySetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +53,7 @@ export function PasskeySetup() {
       <AuthCard>
         <div className="text-center">
           <ShieldCheck className="mx-auto h-10 w-10 text-emerald-600" />
-          <h1 className="mt-4 text-[21px] font-bold text-zinc-950">
+          <h1 className="mt-4 font-heading text-[21px] font-bold text-zinc-950">
             Passkey set up
           </h1>
           <p className="mt-2 text-[14px] text-zinc-500">
@@ -83,7 +89,7 @@ export function PasskeySetup() {
 
   return (
     <AuthCard>
-      <h1 className="text-center text-[21px] font-bold text-zinc-950">
+      <h1 className="text-center font-heading text-[21px] font-bold text-zinc-950">
         Secure your account
       </h1>
       <p className="mt-2 text-center text-[14px] text-zinc-500">
@@ -107,7 +113,7 @@ export function PasskeySetup() {
           <Fingerprint className="h-5 w-5" />
           {busy ? "Waiting for your device…" : "Set up passkey"}
         </button>
-        <button type="button" disabled={busy} onClick={goHome} className={SECONDARY_BUTTON}>
+        <button type="button" disabled={busy} onClick={skip} className={SECONDARY_BUTTON}>
           Skip for now
         </button>
       </div>

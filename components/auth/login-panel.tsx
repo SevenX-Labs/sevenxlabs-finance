@@ -43,7 +43,7 @@ export function LoginPanel() {
       hardNavigate("/");
       return;
     }
-    setError(`${result.error} You can sign in with email instead.`);
+    setError(`${result.error} Sign in with email instead.`);
     setShowEmail(true);
     setBusy(false);
   };
@@ -58,7 +58,10 @@ export function LoginPanel() {
       body: JSON.stringify({ email }),
     }).catch(() => null);
     if (res?.ok) setSentTo(email.trim());
-    else setError("Failed to send login link. Please try again.");
+    else {
+      const body = await res?.json().catch(() => null);
+      setError(body?.error ?? "Failed to send login link. Please try again.");
+    }
     setBusy(false);
   };
 
@@ -83,12 +86,13 @@ export function LoginPanel() {
       <AuthCard>
         <div className="text-center">
           <Mail className="mx-auto h-8 w-8 text-accent-600" />
-          <h1 className="mt-4 text-[20px] font-bold text-zinc-950">
+          <h1 className="mt-4 font-heading text-[20px] font-bold text-zinc-950">
             Check your email
           </h1>
           <p className="mt-2 text-[14px] text-zinc-500">
-            If <span className="font-medium text-zinc-900">{sentTo}</span> has
-            access, a sign-in link is on its way. Open it in this browser.
+            We sent a login link to{" "}
+            <span className="font-medium text-zinc-900">{sentTo}</span>. Open it
+            in this browser.
           </p>
           <button
             type="button"
@@ -125,7 +129,7 @@ export function LoginPanel() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@company.com"
-          className="mt-1.5 min-h-12 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 text-[14.5px] font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none"
+          className="mt-1.5 min-h-12 w-full rounded-[10px] border border-zinc-200 bg-white px-4 text-[14.5px] font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-accent-600 focus:outline-none"
         />
       </label>
       <button
@@ -140,15 +144,16 @@ export function LoginPanel() {
 
   return (
     <AuthCard>
-      <h1 className="text-center text-[22px] font-bold tracking-[-0.02em] text-zinc-950">
+      <h1 className="text-center font-heading text-[22px] font-bold tracking-[-0.02em] text-zinc-950">
         {passkeyFirst ? "Welcome back" : "Welcome to SevenX Finance"}
       </h1>
-      <p
-        role="alert"
-        className="mt-3 mb-4 min-h-5 text-center text-[13px] text-rose-600"
-      >
-        {error ?? urlError}
-      </p>
+      <div role="alert" className="mt-4 mb-5">
+        {(error ?? urlError) && (
+          <p className="rounded-[10px] bg-rose-50 px-3.5 py-2.5 text-center text-[13px] text-rose-700">
+            {error ?? urlError}
+          </p>
+        )}
+      </div>
 
       {passkeyFirst ? passkeyButton : emailForm}
       {supported && (

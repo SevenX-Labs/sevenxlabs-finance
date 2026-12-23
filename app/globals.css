@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: #f7f8fa;
   --color-sidebar: #09090b;
@@ -26,14 +28,15 @@
   --color-accent-contrast: #ffffff;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-space-grotesk), var(--font-inter), sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* 600 carries white text, so every accent keeps at least 4.5:1 there */
+/* 600 is the button colour, 700 its hover */
 :root {
   --accent-400: #34d399;
-  --accent-600: #047857;
-  --accent-700: #065f46;
+  --accent-600: #059669;
+  --accent-700: #047857;
 }
 [data-accent="blue"] {
   --accent-400: #60a5fa;

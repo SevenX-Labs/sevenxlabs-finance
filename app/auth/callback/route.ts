@@ -28,7 +28,10 @@ export async function GET(request: NextRequest) {
   await logAudit(data.user.id, "auth.login.magic_link");
   const { data: passkeys, error: passkeyError } =
     await supabase.auth.passkey.list();
-  const needsPasskey = !passkeyError && passkeys.length === 0;
+  const needsPasskey =
+    !passkeyError &&
+    passkeys.length === 0 &&
+    !request.cookies.has("sx-passkey-offered");
   return NextResponse.redirect(
     `${origin}${needsPasskey ? "/auth/setup-passkey" : "/"}`
   );

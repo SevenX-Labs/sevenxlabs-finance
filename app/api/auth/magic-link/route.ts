@@ -14,16 +14,31 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const email = String(body.email ?? "").trim().toLowerCase();
 
-    // Same answer either way, so this can't be used to discover who has access
-    if (isEmailAllowed(email)) {
-      const supabase = await getServerSupabase();
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: `${request.nextUrl.origin}/auth/callback`,
+    // Checked before anything is sent
+    if (!isEmailAllowed(email)) {
+      return NextResponse.json(
+        { error: "This email is not authorized." },
+        { status: 403 }
+      );
+    }
+    const supabase = await getServerSupabase();
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: `${request.nextUrl.origin}/auth/callback`,
+      },
+    });
+    if (error) {
+      console.error("Magic link send failed:", error.message);
+      return NextResponse.json(
+        {
+          error:
+            error.status === 429
+              ? "Too many sign-in emails. Please wait a minute and try again."
+              : "Failed to send login link. Please try again.",
         },
-      });
-      if (error) console.error("Magic link send failed:", error.message);
+        { status: error.status === 429 ? 429 : 502 }
+      );
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
