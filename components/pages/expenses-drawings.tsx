@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { ExpenseEntry, ExpenseTabId } from "@/types/finance";
-import { formatINR } from "@/lib/format";
+import { currencySymbol, formatINR } from "@/lib/format";
 import { Card } from "@/components/ui/card";
 
 type ExpenseFilterType = "all" | ExpenseTabId;
@@ -421,7 +421,7 @@ export function ExpensesDrawings({
                 <th className="py-3 pr-4">EXPENSE</th>
                 <th className="py-3 pr-4">CATEGORY</th>
                 <th className="py-3 pr-4">TYPE</th>
-                <th className="py-3 pr-4 text-right">AMOUNT (₹)</th>
+                <th className="py-3 pr-4 text-right">AMOUNT ({currencySymbol()})</th>
                 <th className="py-3">NOTE</th>
               </tr>
             </thead>
@@ -803,7 +803,7 @@ function AddExpenseModal({
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-[12.5px] font-semibold text-zinc-700">
-                Amount (₹)
+                Amount ({currencySymbol()})
               </label>
               <input
                 type="number"

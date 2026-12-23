@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Check, MessageSquare, Plus, Search, Sparkles, X } from "lucide-react";
 import type { Invoice, InvoiceFilter, InvoiceStatus } from "@/types/finance";
-import { formatINR } from "@/lib/format";
+import { currencySymbol, formatINR } from "@/lib/format";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 
@@ -235,7 +235,7 @@ export function IncomeInvoices({
                 <th className="py-3 pr-4">RECEIVED DATE</th>
                 <th className="py-3 pr-4">CLIENT</th>
                 <th className="py-3 pr-4">WORK DONE</th>
-                <th className="py-3 pr-4 text-right">AMOUNT (₹)</th>
+                <th className="py-3 pr-4 text-right">AMOUNT ({currencySymbol()})</th>
                 <th className="py-3 pr-4 text-center">STATUS</th>
                 <th className="py-3 text-right">ACTION</th>
               </tr>
@@ -648,7 +648,7 @@ function NewInvoiceSlideOver({
           {/* Amount + Pre-Invoice / Invoice Date */}
           <div>
             <label className="mb-1.5 block text-[12.5px] font-semibold text-zinc-700">
-              Amount (₹)
+              Amount ({currencySymbol()})
             </label>
             <input
               type="number"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   Calendar,
@@ -36,6 +36,7 @@ import type {
   WorkspaceTask,
 } from "@/types/workspace";
 import { Card } from "@/components/ui/card";
+import { VaultGate } from "@/components/auth/vault-gate";
 import { VaultSection } from "@/components/workspace/vault-section";
 import { NoteCard, NoteEditorForm } from "@/components/workspace/note-card";
 
@@ -191,6 +192,24 @@ export function WorkspaceHub({
     return () => {
       active = false;
     };
+  }, []);
+
+  // Credentials are only sent while the vault is unlocked
+  const handleVaultOpen = useCallback(async () => {
+    const res = await fetch("/api/workspace/collections", {
+      cache: "no-store",
+    }).catch(() => null);
+    if (res?.ok) setCollections(await res.json());
+    else onShowToast("Failed to load vault entries");
+  }, [onShowToast]);
+  const handleVaultClose = useCallback(() => {
+    setCollections((prev) =>
+      prev.map((c) => ({
+        ...c,
+        secrets: [],
+        secretCount: c.secretCount ?? c.secrets.length,
+      }))
+    );
   }, []);
 
   const selectedCollection = useMemo(
@@ -676,7 +695,7 @@ export function WorkspaceHub({
             { id: "links" as const, label: `Links (${col.links.length})` },
             {
               id: "vault" as const,
-              label: `Vault (${(col.secrets ?? []).length})`,
+              label: `Vault (${col.secretCount ?? col.secrets.length})`,
             },
           ].map((tab) => (
             <button
@@ -1000,15 +1019,17 @@ export function WorkspaceHub({
           </Card>
         )}
         {detailTab === "vault" && (
-          <VaultSection
-            items={col.secrets ?? []}
-            fixedCollectionId={col.id}
-            fixedCollectionName={col.name}
-            onAddSecret={handleAddSecret}
-            onUpdateSecret={handleUpdateSecret}
-            onDeleteSecret={handleDeleteSecret}
-            onShowToast={onShowToast}
-          />
+          <VaultGate onOpen={handleVaultOpen} onClose={handleVaultClose}>
+            <VaultSection
+              items={col.secrets ?? []}
+              fixedCollectionId={col.id}
+              fixedCollectionName={col.name}
+              onAddSecret={handleAddSecret}
+              onUpdateSecret={handleUpdateSecret}
+              onDeleteSecret={handleDeleteSecret}
+              onShowToast={onShowToast}
+            />
+          </VaultGate>
         )}
         {activeTask && (
           <TaskDetailModal
@@ -1162,7 +1183,7 @@ export function WorkspaceHub({
                   </div>
                   <div className="flex items-center gap-1">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{(col.secrets ?? []).length}</span>
+                    <span>{col.secretCount ?? col.secrets.length}</span>
                   </div>
                 </div>
               </Card>
@@ -1710,14 +1731,16 @@ export function WorkspaceHub({
           </p>
         </header>
 
-        <VaultSection
-          items={allSecrets}
-          collections={collections}
-          onAddSecret={handleAddSecret}
-          onUpdateSecret={handleUpdateSecret}
-          onDeleteSecret={handleDeleteSecret}
-          onShowToast={onShowToast}
-        />
+        <VaultGate onOpen={handleVaultOpen} onClose={handleVaultClose}>
+          <VaultSection
+            items={allSecrets}
+            collections={collections}
+            onAddSecret={handleAddSecret}
+            onUpdateSecret={handleUpdateSecret}
+            onDeleteSecret={handleDeleteSecret}
+            onShowToast={onShowToast}
+          />
+        </VaultGate>
       </div>
     );
   }

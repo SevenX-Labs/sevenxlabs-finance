@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorize } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
+  const auth = await authorize();
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const body = await request.json();
     const collectionId = String(body.collectionId ?? "").trim();

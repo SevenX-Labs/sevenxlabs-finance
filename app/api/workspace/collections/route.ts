@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorize } from "@/lib/auth/guard";
+import { isVaultUnlocked } from "@/lib/auth/vault-cookie";
 import { prisma } from "@/lib/prisma";
 
 function serializeCollection(col: {
@@ -86,6 +88,9 @@ function serializeCollection(col: {
 }
 
 export async function GET() {
+  const auth = await authorize();
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const collections = await prisma.collection.findMany({
       include: {
@@ -108,7 +113,18 @@ export async function GET() {
       },
       orderBy: [{ kind: "asc" }, { name: "asc" }],
     });
-    return NextResponse.json(collections.map(serializeCollection));
+    // Usernames and notes are part of the vault: withhold them while it is locked
+    const vaultOpen = await isVaultUnlocked(auth.sessionId);
+    return NextResponse.json(
+      collections.map((c) =>
+        vaultOpen
+          ? serializeCollection(c)
+          : {
+              ...serializeCollection({ ...c, secrets: [] }),
+              secretCount: c.secrets.length,
+            }
+      )
+    );
   } catch (error) {
     console.error("GET /api/workspace/collections failed:", error);
     return NextResponse.json(
@@ -119,6 +135,9 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await authorize();
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const body = await request.json();
     const name = String(body.name ?? "").trim();

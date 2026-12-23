@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorize } from "@/lib/auth/guard";
+import { logAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/vault-crypto";
 
@@ -6,11 +8,14 @@ export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorize({ vault: true });
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const { id } = await context.params;
     const secret = await prisma.workspaceSecret.findUnique({
       where: { id },
-      select: { encryptedPassword: true },
+      select: { encryptedPassword: true, service: true },
     });
 
     if (!secret) {
@@ -21,6 +26,9 @@ export async function POST(
     }
 
     const password = decryptSecret(secret.encryptedPassword);
+    await logAudit(auth.userId, "vault.credential.viewed", {
+      service: secret.service,
+    });
     return NextResponse.json(
       { password },
       { headers: { "Cache-Control": "no-store" } }

@@ -35,3 +35,37 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 # sevenxlabs-finance
+
+## Authentication setup
+
+Sign-in uses Supabase Auth: passkeys first, email link as fallback, and a TOTP
+code for the Workspace vault.
+
+1. **Database** – create the tables and turn on Row Level Security. Do this
+   before the anon key reaches a browser: without RLS that key can read and
+   delete every table through Supabase's Data API.
+
+   ```bash
+   npx prisma db execute --file prisma/sql/auth-settings.sql
+   ```
+
+2. **Supabase → Authentication**
+   - *Passkeys*: enable; RP ID `sevenxlabs.in`, display name `SevenX Finance`,
+     origins `https://finance.sevenxlabs.in`. Changing the RP ID later
+     invalidates every registered passkey.
+   - *URL Configuration*: site URL `https://finance.sevenxlabs.in`, redirect URL
+     `https://finance.sevenxlabs.in/auth/callback`.
+   - *Providers → Email*: keep **Confirm email** on. Access is granted by email
+     address, so addresses must be verified.
+   - *Multi-Factor*: enable TOTP.
+
+3. **Environment** – see `.env.example`. `ALLOWED_EMAILS` decides who gets in;
+   if it is empty, nobody does. Changing `VAULT_SECRET` makes saved vault
+   passwords unreadable and backup codes invalid.
+
+Passkeys are bound to the RP ID, so they don't work on `localhost` or on Vercel
+preview URLs with these settings. Use the email link there (add the URL to the
+redirect list), or a separate Supabase project with RP ID `localhost`.
+
+Every API route must start with `authorize()` from `lib/auth/guard.ts`.
+`proxy.ts` only does a first pass.

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import type { InvoiceStatus, NewEntryPayload } from "@/types/finance";
+import { currencySymbol } from "@/lib/format";
 
 interface NewEntryModalProps {
   open: boolean;
@@ -133,7 +134,7 @@ export function NewEntryModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-[13px] font-medium text-zinc-700">
-                Amount (₹)
+                Amount ({currencySymbol()})
               </label>
               <input
                 type="number"

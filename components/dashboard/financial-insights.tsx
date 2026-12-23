@@ -6,7 +6,7 @@ import {
   Users,
 } from "lucide-react";
 import type { KpiMetrics, NavSectionId } from "@/types/finance";
-import { formatINR, formatPercent } from "@/lib/format";
+import { currencySymbol, formatINR, formatPercent } from "@/lib/format";
 import { Card, CardHeader } from "@/components/ui/card";
 
 interface FinancialInsightsProps {
@@ -85,7 +85,7 @@ export function FinancialInsights({
       icon: Percent,
       label: "Net Profit Margin",
       value: formatPercent(metrics.operatingMargin),
-      meaning: "Profit kept from every ₹100 earned after expenses.",
+      meaning: `Profit kept from every ${currencySymbol()}100 earned after expenses.`,
       detail: `${formatINR(metrics.operatingProfit)} net profit`,
       tone: metrics.operatingMargin >= 25 ? "positive" : "warning",
       target: "reports",

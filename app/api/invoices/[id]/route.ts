@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorize } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 
 function formatShortDate(date: Date): string {
@@ -13,6 +14,9 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorize();
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const { id } = await context.params;
     const body = await request.json();
@@ -99,6 +103,9 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorize();
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const { id } = await context.params;
     await prisma.invoice.delete({ where: { id } });

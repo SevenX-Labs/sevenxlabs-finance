@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, Printer } from "lucide-react";
 import type { Invoice, ExpenseCategory } from "@/types/finance";
-import { formatINR, formatPercent } from "@/lib/format";
+import { currencySymbol, formatINR, formatPercent } from "@/lib/format";
 import { Card } from "@/components/ui/card";
 
 interface PLReportsProps {
@@ -100,7 +100,7 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
       <Card className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="text-[12.5px] font-medium text-[#09090B]">
-            Hide ₹27,000 Mobile Purchase
+            Hide {formatINR(27000)} Mobile Purchase
           </span>
           <span className="mt-0.5 block text-[12px] text-zinc-500 sm:ml-2 sm:mt-0 sm:inline">
             Shows regular net profit margin without this one-time asset
@@ -137,7 +137,7 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
             <ReportLine label="Business Expenses" value={`− ${formatINR(totalBizCosts)}`} color="text-[#DC2626]" indent />
             {!hideAssets && assetTotal > 0 && (
               <div className="pl-4 text-[12px] text-zinc-500">
-                Includes ₹{(assetTotal / 1000).toFixed(0)}k one-time asset purchase
+                Includes {currencySymbol()}{(assetTotal / 1000).toFixed(0)}k one-time asset purchase
               </div>
             )}
             <div className="border-t border-[#E4E4E7] pt-3">
@@ -245,7 +245,7 @@ export function PLReports({ invoices, expenseCategories }: PLReportsProps) {
             <thead>
               <tr className="border-b border-[#E4E4E7] font-mono text-[11px] font-medium tracking-[0.08em] text-zinc-500">
                 <th className="py-3 pr-4">ITEM</th>
-                <th className="py-3 text-right">AMOUNT (₹)</th>
+                <th className="py-3 text-right">AMOUNT ({currencySymbol()})</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F4F4F5] text-[13.5px]">

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorize } from "@/lib/auth/guard";
+import { logAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { encryptSecret } from "@/lib/vault-crypto";
 
@@ -6,6 +8,9 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorize({ vault: true });
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const { id } = await context.params;
     const body = await request.json();
@@ -50,6 +55,9 @@ export async function PATCH(
       },
     });
 
+    await logAudit(auth.userId, "vault.credential.updated", {
+      service: updated.service,
+    });
     return NextResponse.json({
       ...updated,
       createdAt: updated.createdAt.toISOString(),
@@ -67,9 +75,18 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorize({ vault: true });
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const { id } = await context.params;
-    await prisma.workspaceSecret.delete({ where: { id } });
+    const deleted = await prisma.workspaceSecret.delete({
+      where: { id },
+      select: { service: true },
+    });
+    await logAudit(auth.userId, "vault.credential.deleted", {
+      service: deleted.service,
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("DELETE /api/workspace/vault/[id] failed:", error);

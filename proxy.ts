@@ -1,0 +1,73 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { isEmailAllowed } from "@/lib/auth/allowlist";
+import {
+  SUPABASE_ANON_KEY,
+  SUPABASE_URL,
+  isSupabaseConfigured,
+} from "@/lib/supabase/config";
+
+/**
+ * First line of defence: refreshes the Supabase session cookie and turns away
+ * anyone who is not signed in. API routes check again with authorize(), which
+ * also handles revoked and locked sessions.
+ */
+const PUBLIC_API = ["/api/health", "/api/auth/magic-link"];
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const isApi = pathname.startsWith("/api/");
+  let response = NextResponse.next({ request });
+  let signedIn = false;
+
+  if (isSupabaseConfigured) {
+    const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (list) => {
+          list.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          list.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          );
+        },
+      },
+    });
+    const { data } = await supabase.auth.getClaims();
+    signedIn = isEmailAllowed(data?.claims?.email);
+  }
+
+  // Keep refreshed (or cleared) session cookies on whatever we return
+  const withCookies = (res: NextResponse) => {
+    response.cookies.getAll().forEach((c) => res.cookies.set(c));
+    return res;
+  };
+
+  if (isApi) {
+    if (signedIn || PUBLIC_API.includes(pathname)) return response;
+    return withCookies(
+      NextResponse.json(
+        { error: "Please sign in.", code: "unauthenticated" },
+        { status: 401 }
+      )
+    );
+  }
+  if (pathname === "/auth/callback") return response;
+  if (pathname === "/auth/login") {
+    return signedIn
+      ? withCookies(NextResponse.redirect(new URL("/", request.url)))
+      : response;
+  }
+  if (!signedIn) {
+    return withCookies(
+      NextResponse.redirect(new URL("/auth/login", request.url))
+    );
+  }
+  return response;
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|.*\\.(?:svg|png|ico)$).*)",
+  ],
+};

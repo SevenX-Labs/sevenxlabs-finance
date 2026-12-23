@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   description: "SevenX Labs · Income, expenses, profit, runway & receivables",
 };
 
+/** Applies the saved theme before first paint. See settings-context.tsx. */
+const APPEARANCE_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("sx-appearance"))||["system","emerald",false],r=document.documentElement;if(a[0]==="dark"||(a[0]==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))r.classList.add("dark");r.dataset.accent=a[1];if(a[2])r.setAttribute("data-compact","")}catch(e){}`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -25,9 +28,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="dashboard-canvas min-h-full font-sans text-[#09090B] antialiased">
+      <body className="dashboard-canvas min-h-full font-sans text-zinc-950 antialiased">
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
         {children}
       </body>
     </html>

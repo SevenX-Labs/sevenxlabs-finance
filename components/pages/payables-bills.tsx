@@ -1,7 +1,7 @@
 "use client";
 
 import type { Payable } from "@/types/finance";
-import { formatINR } from "@/lib/format";
+import { currencySymbol, formatINR } from "@/lib/format";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 
@@ -73,7 +73,7 @@ export function PayablesBills({ payables, onMarkPaid }: PayablesBillsProps) {
                 <th className="py-3 pr-4">CATEGORY</th>
                 <th className="py-3 pr-4">DUE DATE</th>
                 <th className="py-3 pr-4">FREQUENCY</th>
-                <th className="py-3 pr-4 text-right">AMOUNT (₹)</th>
+                <th className="py-3 pr-4 text-right">AMOUNT ({currencySymbol()})</th>
                 <th className="py-3 pr-4 text-center">STATUS</th>
                 <th className="py-3 text-right">ACTION</th>
               </tr>

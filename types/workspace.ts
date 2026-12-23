@@ -60,5 +60,7 @@ export interface WorkspaceCollection {
   notes: WorkspaceNote[];
   links: WorkspaceLink[];
   secrets: WorkspaceSecret[];
+  /** Set only while the vault is locked, when `secrets` is withheld. */
+  secretCount?: number;
   createdAt: string;
 }

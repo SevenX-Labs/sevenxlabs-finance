@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorize } from "@/lib/auth/guard";
 import { prisma } from "@/lib/prisma";
 
 function formatShortDate(date: Date): string {
@@ -48,6 +49,9 @@ function serializeInvoice(inv: {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = await authorize();
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get("status");
@@ -105,6 +109,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await authorize();
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const body = await request.json();
     const client = String(body.client ?? "").trim();

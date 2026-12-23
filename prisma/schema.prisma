@@ -142,3 +142,73 @@ model WorkspaceSecret {
 
   @@index([collectionId])
 }
+
+// ─── Auth, settings & security ───────────────────────────────────────────────
+// userId columns hold Supabase auth.users ids. There is deliberately no foreign
+// key: Prisma refuses to introspect cross-schema references, so an FK to
+// auth.users would break `prisma db push`. Row Level Security for every table
+// lives in prisma/sql/auth-settings.sql.
+
+model Profile {
+  id              String   @id @db.Uuid
+  name            String   @default("")
+  agencyName      String   @default("SevenX Labs") @map("agency_name")
+  currency        String   @default("INR")
+  fyStartMonth    Int      @default(4) @map("fy_start_month")
+  theme           String   @default("system")
+  accentColor     String   @default("emerald") @map("accent_color")
+  compactMode     Boolean  @default(false) @map("compact_mode")
+  autoLockMinutes Int      @default(15) @map("auto_lock_minutes")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("profiles")
+}
+
+model NotificationPreference {
+  userId          String  @id @map("user_id") @db.Uuid
+  overdueInvoices Boolean @default(true) @map("overdue_invoices")
+  tasksPastDue    Boolean @default(true) @map("tasks_past_due")
+  lowCashRunway   Boolean @default(true) @map("low_cash_runway")
+
+  @@map("notification_preferences")
+}
+
+// One row per Supabase auth session (id = the JWT session_id claim).
+model UserSession {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  deviceName   String    @default("") @map("device_name")
+  ipAddress    String    @default("") @map("ip_address")
+  startedAt    DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastActiveAt DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(3)
+  lockedAt     DateTime? @map("locked_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model TotpBackupCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([userId, codeHash])
+  @@map("totp_backup_codes")
+}
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  action     String
+  details    Json     @default("{}")
+  ipAddress  String   @default("") @map("ip_address")
+  deviceInfo String   @default("") @map("device_info")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("audit_log")
+}

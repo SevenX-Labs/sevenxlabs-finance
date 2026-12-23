@@ -14,6 +14,7 @@ import {
   NotebookPen,
   Receipt,
   Search,
+  Settings,
   ShieldCheck,
   TrendingUp,
   Users,
@@ -21,6 +22,8 @@ import {
 } from "lucide-react";
 import type { Invoice, NavSectionId, PeriodFilter } from "@/types/finance";
 import type { AppMode, WorkspaceSectionId } from "@/types/workspace";
+import { ProfileMenu } from "@/components/layout/profile-menu";
+import { fiscalYearLabel } from "@/lib/fiscal-year";
 import { formatINR } from "@/lib/format";
 
 interface AvailablePeriods {
@@ -39,6 +42,8 @@ interface TopNavbarProps {
   period?: PeriodFilter;
   onChangePeriod?: (period: PeriodFilter) => void;
   availablePeriods?: AvailablePeriods;
+  fyStartMonth: number;
+  onOpenSettings: () => void;
 }
 
 const FINANCE_NAV_ITEMS: {
@@ -134,6 +139,8 @@ export function TopNavbar({
   period = { mode: "all" },
   onChangePeriod,
   availablePeriods = { years: [2026], months: [] },
+  fyStartMonth,
+  onOpenSettings,
 }: TopNavbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -144,7 +151,7 @@ export function TopNavbar({
     period.mode === "all"
       ? "All Time"
       : period.mode === "year" && period.year
-        ? String(period.year)
+        ? fiscalYearLabel(period.year, fyStartMonth)
         : period.mode === "month" &&
             period.year !== undefined &&
             period.month !== undefined
@@ -217,7 +224,7 @@ export function TopNavbar({
     <>
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 w-full border-b border-zinc-200/70 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-15 max-w-[1360px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-15 max-w-[1360px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6 lg:px-8">
           {/* Left: Mode Switcher (replaces logo) */}
           <div
             role="tablist"
@@ -227,30 +234,36 @@ export function TopNavbar({
             <button
               type="button"
               role="tab"
+              aria-label="Finance"
               aria-selected={mode === "finance"}
               onClick={() => onChangeMode("finance")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[12.5px] font-semibold transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
                 mode === "finance"
                   ? "bg-zinc-950 text-white shadow-sm"
                   : "text-zinc-600 hover:text-zinc-950"
               }`}
             >
               <Wallet className="h-3.5 w-3.5" strokeWidth={2} />
-              <span>Finance</span>
+              <span className={mode === "finance" ? "" : "hidden sm:inline"}>
+                Finance
+              </span>
             </button>
             <button
               type="button"
               role="tab"
+              aria-label="Workspace"
               aria-selected={mode === "workspace"}
               onClick={() => onChangeMode("workspace")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[12.5px] font-semibold transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
                 mode === "workspace"
                   ? "bg-zinc-950 text-white shadow-sm"
                   : "text-zinc-600 hover:text-zinc-950"
               }`}
             >
               <FolderKanban className="h-3.5 w-3.5" strokeWidth={2} />
-              <span>Workspace</span>
+              <span className={mode === "workspace" ? "" : "hidden sm:inline"}>
+                Workspace
+              </span>
             </button>
           </div>
 
@@ -276,7 +289,7 @@ export function TopNavbar({
                   >
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? "text-emerald-400" : "text-zinc-400"
+                        isActive ? "text-accent-400" : "text-zinc-400"
                       }`}
                       strokeWidth={1.85}
                     />
@@ -306,7 +319,7 @@ export function TopNavbar({
                   >
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? "text-emerald-400" : "text-zinc-400"
+                        isActive ? "text-accent-400" : "text-zinc-400"
                       }`}
                       strokeWidth={1.85}
                     />
@@ -318,7 +331,7 @@ export function TopNavbar({
           )}
 
           {/* Right Actions */}
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {mode === "finance" && (
               <div className="relative" ref={periodRef}>
                 <button
@@ -327,10 +340,10 @@ export function TopNavbar({
                     setPeriodOpen((prev) => !prev);
                     setSearchOpen(false);
                   }}
-                  className="flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3 py-1.5 font-mono text-[11.5px] font-semibold tracking-[0.03em] text-zinc-800 shadow-xs transition-colors hover:border-zinc-300 sm:px-3.5 sm:text-[12px]"
+                  className="flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white px-2.5 py-1.5 font-mono text-[11.5px] font-semibold tracking-[0.03em] text-zinc-800 shadow-xs transition-colors hover:border-zinc-300 sm:px-3.5 sm:text-[12px]"
                 >
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span>{periodLabel}</span>
+                  <span className="hidden h-2 w-2 rounded-full bg-emerald-500 sm:block" />
+                  <span className="whitespace-nowrap">{periodLabel}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
                 </button>
 
@@ -372,7 +385,7 @@ export function TopNavbar({
                                   : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                               }`}
                             >
-                              {year}
+                              {fiscalYearLabel(year, fyStartMonth)}
                             </button>
                           ))}
                         </div>
@@ -431,6 +444,20 @@ export function TopNavbar({
             >
               <Search className="h-4 w-4" strokeWidth={1.85} />
             </button>
+
+            <button
+              type="button"
+              aria-label="Settings"
+              onClick={() => {
+                setPeriodOpen(false);
+                onOpenSettings();
+              }}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-500 shadow-xs transition-all hover:border-zinc-300 hover:text-zinc-950"
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.85} />
+            </button>
+
+            <ProfileMenu onOpenSettings={onOpenSettings} />
           </div>
         </div>
       </header>

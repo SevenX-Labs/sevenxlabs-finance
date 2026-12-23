@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ChartViewMode, MonthlyCashFlow } from "@/types/finance";
-import { formatINR } from "@/lib/format";
+import { currencySymbol, formatINR } from "@/lib/format";
 import { Card, CardHeader } from "@/components/ui/card";
 
 interface CashFlowChartProps {
@@ -22,9 +22,9 @@ export function CashFlowChart({ data }: CashFlowChartProps) {
 
   const maxVal = Math.max(Math.ceil(highestValue / 10000) * 10000, 30000);
   const yTicks = [
-    { label: `₹${Math.round(maxVal / 1000)}k`, pct: 100 },
-    { label: `₹${Math.round((maxVal * 2) / 3000)}k`, pct: 66.6 },
-    { label: `₹${Math.round(maxVal / 3000)}k`, pct: 33.3 },
+    { label: `${currencySymbol()}${Math.round(maxVal / 1000)}k`, pct: 100 },
+    { label: `${currencySymbol()}${Math.round((maxVal * 2) / 3000)}k`, pct: 66.6 },
+    { label: `${currencySymbol()}${Math.round(maxVal / 3000)}k`, pct: 33.3 },
     { label: "0", pct: 0 },
   ];
 

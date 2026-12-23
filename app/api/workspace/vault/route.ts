@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorize } from "@/lib/auth/guard";
+import { logAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { encryptSecret } from "@/lib/vault-crypto";
 
 export async function POST(request: NextRequest) {
+  const auth = await authorize({ vault: true });
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const body = await request.json();
     const collectionId = String(body.collectionId ?? "").trim();
@@ -45,6 +50,9 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    await logAudit(auth.userId, "vault.credential.created", {
+      service: created.service,
+    });
     return NextResponse.json(
       {
         ...created,
