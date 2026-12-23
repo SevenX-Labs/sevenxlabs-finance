@@ -37,6 +37,7 @@ const METHOD: Record<string, string> = {
   other: "Other",
 };
 
+/** What the client says they paid. Part of the Overview; nothing when empty. */
 export function ClientPayments({ portal, onChanged, notify }: TabProps) {
   const url = adminUrl(portal.id, "/payments");
   const { data, error, reload } = useLoad<Submission[]>(url);
@@ -50,13 +51,11 @@ export function ClientPayments({ portal, onChanged, notify }: TabProps) {
     onChanged();
   };
 
-  if (!data) return <Placeholder error={error}>Loading…</Placeholder>;
-  if (data.length === 0) {
-    return <Placeholder>No payment confirmations from this client yet.</Placeholder>;
-  }
-  return (
+  if (!data) return error ? <Placeholder error={error}>Loading…</Placeholder> : null;
+  if (data.length === 0) return null;
+  const list = (items: Submission[]) => (
     <ul className="space-y-3">
-      {data.map((s) => (
+      {items.map((s) => (
         <Item key={s.id}>
           <div className="flex items-start justify-between gap-3">
             <h3 className="font-semibold text-zinc-950">
@@ -134,5 +133,25 @@ export function ClientPayments({ portal, onChanged, notify }: TabProps) {
         </Item>
       ))}
     </ul>
+  );
+  const waiting = data.filter((s) => s.status === "pending_verification");
+  const handled = data.filter((s) => s.status !== "pending_verification");
+  return (
+    <section className="space-y-3">
+      {waiting.length > 0 && (
+        <>
+          <h3 className="text-[13px] font-semibold text-zinc-500">Payments to verify</h3>
+          {list(waiting)}
+        </>
+      )}
+      {handled.length > 0 && (
+        <details>
+          <summary className="flex min-h-10 cursor-pointer items-center text-[13px] font-semibold text-zinc-500">
+            Earlier payment confirmations ({handled.length})
+          </summary>
+          <div className="mt-2">{list(handled)}</div>
+        </details>
+      )}
+    </section>
   );
 }

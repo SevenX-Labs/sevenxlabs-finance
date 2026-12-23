@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { portalPath } from "@/lib/portal";
-import { findPortalByToken } from "@/lib/portal-auth";
-import { getPaymentDetails, getPortalData } from "@/lib/portal-data";
+import { findPortalBySlug, hasSession, isAvailable } from "@/lib/portal-auth";
+import { getClientName, getPaymentDetails, getPortalData } from "@/lib/portal-data";
 import { CodeEntry } from "../code-entry";
 import { PortalCard } from "../portal-card";
 import { PortalProvider } from "./components/portal-provider";
@@ -18,32 +18,27 @@ export default function PortalPage(props: Props) {
   );
 }
 
-/** /portal/<slug>?key=<token>. The slug alone only gets the code form. */
-async function PortalContent({ params, searchParams }: Props) {
-  const [{ slug }, { key }] = await Promise.all([params, searchParams]);
-  if (!key) return <CodeEntry />;
-  const found = await findPortalByToken(key);
-  if (!found || found.portal.slug !== slug) notFound();
-  if (!found.available) {
+async function PortalContent({ params }: Props) {
+  const portal = await findPortalBySlug((await params).slug);
+  if (!portal) notFound();
+  if (!isAvailable(portal)) {
     return (
       <PortalCard
-        title="Portal unavailable"
-        text="This portal is currently unavailable. Please contact your project manager."
+        title="Portal paused"
+        text="This portal is not available right now. Please contact SevenX Labs."
       />
     );
   }
+  if (!(await hasSession(portal))) {
+    return <CodeEntry slug={portal.slug} name={await getClientName(portal)} />;
+  }
 
-  const { portal } = found;
   const [data, paymentDetails] = await Promise.all([
     getPortalData(portal),
     getPaymentDetails(portal),
   ]);
-
   return (
-    <PortalProvider
-      base={`/api/portal/${portal.token}`}
-      home={portalPath(portal.slug, portal.token)}
-    >
+    <PortalProvider base={`/api/portal/${portal.slug}`} home={portalPath(portal.slug)}>
       <PortalShell data={data} paymentDetails={paymentDetails} />
     </PortalProvider>
   );

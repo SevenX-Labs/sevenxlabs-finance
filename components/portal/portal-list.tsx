@@ -5,8 +5,9 @@ import { Plus } from "lucide-react";
 import { CreatePortalModal } from "@/components/portal/create-portal-modal";
 import {
   adminUrl,
-  CopyLinkButton,
+  CopyButton,
   Placeholder,
+  portalLink,
   PortalStateTag,
   primary,
   useAction,
@@ -34,7 +35,7 @@ export function PortalList({
   const toggle = async (p: PortalSummary) => {
     const ok = await run(
       () => send(adminUrl(p.id), "PATCH", { isActive: !p.isActive }),
-      p.isActive ? "Portal deactivated" : "Portal activated"
+      p.isActive ? "Portal paused" : "Portal resumed"
     );
     if (ok) reload();
   };
@@ -76,14 +77,14 @@ export function PortalList({
                 <button type="button" onClick={() => onManage(p.id)} className={primary}>
                   Manage
                 </button>
-                <CopyLinkButton portal={p} />
+                <CopyButton text={() => portalLink(p)} label="Copy URL" />
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => toggle(p)}
                   className={smallButton}
                 >
-                  {p.isActive ? "Deactivate" : "Activate"}
+                  {p.isActive ? "Pause" : "Resume"}
                 </button>
               </div>
             </li>

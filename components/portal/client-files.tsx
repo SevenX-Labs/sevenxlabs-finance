@@ -16,10 +16,13 @@ import {
 } from "@/components/portal/shared";
 import { dangerButton, smallButton } from "@/components/settings/ui";
 import {
+  FILE_PURPOSE_IDS,
+  FILE_PURPOSES,
   formatBytes,
   formatMoment,
   LIMITS,
   SHARED_FILE_ACCEPT,
+  type FilePurpose,
   type SharedFile,
 } from "@/lib/portal";
 import { send, uploadFile } from "@/lib/portal-client";
@@ -39,7 +42,12 @@ export function ClientFiles({ portal, notify }: TabProps) {
     const ok = await run(async () => {
       const uploaded = await uploadFile(adminUrl(portal.id, "/upload"), file, "files");
       if (!uploaded.ok) return uploaded;
-      return send(url, "POST", { attachment: uploaded.data, note: form.get("note") });
+      return send(url, "POST", {
+        attachment: uploaded.data,
+        title: form.get("title"),
+        purpose: form.get("purpose"),
+        note: form.get("note"),
+      });
     }, "Shared with the client");
     if (ok) {
       element.reset();
@@ -70,6 +78,18 @@ export function ClientFiles({ portal, notify }: TabProps) {
           <div className="grid gap-3 sm:grid-cols-2">
             <Labelled label="File (up to 10 MB)">
               <input name="file" type="file" required accept={SHARED_FILE_ACCEPT} className={field} />
+            </Labelled>
+            <Labelled label="Name (blank uses the file's)">
+              <input name="title" maxLength={150} className={field} />
+            </Labelled>
+            <Labelled label="Purpose">
+              <select name="purpose" defaultValue="other" className={field}>
+                {FILE_PURPOSE_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {FILE_PURPOSES[id]}
+                  </option>
+                ))}
+              </select>
             </Labelled>
             <Labelled label="Note (optional)">
               <input name="note" maxLength={LIMITS.note} className={field} />
@@ -104,7 +124,7 @@ export function ClientFiles({ portal, notify }: TabProps) {
               </div>
               {f.note && <p className="break-words">{f.note}</p>}
               <p className="text-[12.5px] text-zinc-500">
-                {formatBytes(f.fileSize)} · {formatMoment(f.createdAt)}
+                {FILE_PURPOSES[f.purpose as FilePurpose]} · {formatBytes(f.fileSize)} · {formatMoment(f.createdAt)}
               </p>
               {removing === f.id ? (
                 <div className="flex flex-wrap gap-2">

@@ -50,7 +50,7 @@ export async function PATCH(
     }
 
     const updated = await prisma.workspaceTask.update({ where: { id }, data });
-    if (data.status) await syncRequestWithTask(id, data.status);
+    if (data.status) await syncRequestWithTask(id, data.status, request.nextUrl.origin);
     return NextResponse.json({
       id: updated.id,
       collectionId: updated.collectionId,

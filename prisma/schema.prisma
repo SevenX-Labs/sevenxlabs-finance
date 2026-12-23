@@ -296,7 +296,12 @@ model Portal {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   collectionId   String    @unique @map("collection_id")
   userId         String    @map("user_id") @db.Uuid
+  // What a signed-in client's cookie holds. Replaced along with the access code
   token          String    @unique
+  accessCodeHash String?   @map("access_code_hash")
+  // Shown instead of the collection's name when set
+  clientName     String    @default("") @map("client_name")
+  clientEmail    String    @default("") @map("client_email")
   slug           String    @unique
   isActive       Boolean   @default(true) @map("is_active")
   expiresAt      DateTime? @map("expires_at") @db.Timestamptz(3)
@@ -313,6 +318,8 @@ model Portal {
   allowFeedback     Boolean @default(true) @map("allow_feedback")
   allowMessages     Boolean @default(true) @map("allow_messages")
   showPayButton     Boolean @default(true) @map("show_pay_button")
+  showUpi           Boolean @default(true) @map("show_upi")
+  showBank          Boolean @default(true) @map("show_bank")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -326,6 +333,7 @@ model Portal {
   activity     PortalActivity[]
   submissions  PortalPaymentSubmission[]
   files        PortalFile[]
+  pushDevices  PortalPushDevice[]
 
   @@map("portal_tokens")
 }
@@ -351,6 +359,8 @@ model PortalTaskRequest {
   type           String   @default("other")
   title          String
   description    String   @default("")
+  // Points under one title: an array of strings
+  items          Json     @default("[]")
   priority       String   @default("normal")
   status         String   @default("pending_review")
   declineReason  String   @default("") @map("decline_reason")
@@ -367,6 +377,20 @@ model PortalTaskRequest {
   @@map("portal_task_requests")
 }
 
+// A client's browser that asked for notifications.
+model PortalPushDevice {
+  endpoint  String   @id
+  portalId  String   @map("portal_id") @db.Uuid
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portal Portal @relation(fields: [portalId], references: [id], onDelete: Cascade)
+
+  @@index([portalId])
+  @@map("portal_push_devices")
+}
+
 // Files shared on their own, in either direction.
 model PortalFile {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -376,6 +400,7 @@ model PortalFile {
   filePath   String   @unique @map("file_path")
   fileSize   Int      @map("file_size")
   note       String   @default("")
+  purpose    String   @default("other")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   portal Portal @relation(fields: [portalId], references: [id], onDelete: Cascade)
@@ -392,6 +417,9 @@ model PortalDeliverable {
   status       String   @default("in_progress")
   filePath     String?  @map("file_path")
   fileName     String?  @map("file_name")
+  fileSize     Int?     @map("file_size")
+  linkUrl      String   @default("") @map("link_url")
+  note         String   @default("")
   clientStatus String   @default("pending") @map("client_status")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)

@@ -20,6 +20,11 @@ export const POST = clientRoute(["allowTaskRequests"], async (portal, request) =
   const body = await readBody(request);
   const title = cleanText(body.title, LIMITS.title);
   if (!title) return fail(400, "Please enter a title.");
+  const items = (Array.isArray(body.items) ? body.items : [])
+    .slice(0, LIMITS.items)
+    .map((item) => cleanText(item, LIMITS.item))
+    .filter(Boolean);
+  if (items.length === 0) return fail(400, "Please add at least one item.");
   if (!(await withinRateLimit(`${portal.id}:task`, 10))) return tooMany();
 
   const file = body.attachment
@@ -33,7 +38,7 @@ export const POST = clientRoute(["allowTaskRequests"], async (portal, request) =
       portalId: portal.id,
       type,
       title,
-      description: cleanText(body.description, LIMITS.description),
+      items,
       priority: pick(REQUEST_PRIORITIES, body.priority) ?? "normal",
       attachmentPath: file?.path,
       attachmentName: file?.name,

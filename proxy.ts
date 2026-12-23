@@ -22,7 +22,7 @@ const PUBLIC_API = ["/api/health", "/api/auth/magic-link"];
 const isUnder = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
-/** Clients have no account: portal pages and routes check a portal token. */
+/** Clients have no account: portal pages and routes check their access code. */
 function isClientPortal(pathname: string) {
   return (
     isUnder(pathname, "/portal") ||
@@ -32,7 +32,16 @@ function isClientPortal(pathname: string) {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (isClientPortal(pathname)) return NextResponse.next();
+  if (isClientPortal(pathname)) {
+    // Links from before access codes: /portal/<slug>?key=<token>
+    const old = /^\/portal\/([a-z0-9-]+)$/.exec(pathname);
+    const key = request.nextUrl.searchParams.get("key");
+    return old && key
+      ? NextResponse.redirect(
+          new URL(`/api/portal/${old[1]}/login?key=${encodeURIComponent(key)}`, request.url)
+        )
+      : NextResponse.next();
+  }
   const isApi = pathname.startsWith("/api/");
   let response = NextResponse.next({ request });
   let signedIn = false;
@@ -91,6 +100,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|.*\\.(?:svg|png|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|portal-sw.js|.*\\.(?:svg|png|ico)$).*)",
   ],
 };

@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { RegenerateCode } from "@/components/portal/access-code";
 import {
   adminUrl,
-  CopyLinkButton,
+  CopyButton,
   field,
   Labelled,
   portalLink,
   primary,
   useAction,
-  WhatsAppButton,
   type TabProps,
 } from "@/components/portal/shared";
 import { dangerButton, Panel, SelectRow, smallButton } from "@/components/settings/ui";
@@ -23,6 +23,8 @@ import {
 } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
 
+const PAYMENT_DISPLAY: readonly PortalPermission[] = ["showUpi", "showBank"];
+
 export function PortalSettings({
   portal,
   onChanged,
@@ -32,8 +34,10 @@ export function PortalSettings({
   const url = adminUrl(portal.id);
   const { busy, run } = useAction(notify);
   const [slug, setSlug] = useState(portal.slug);
+  const [clientName, setClientName] = useState(portal.clientName);
+  const [clientEmail, setClientEmail] = useState(portal.clientEmail);
   const [welcomeMessage, setWelcomeMessage] = useState(portal.welcomeMessage);
-  const [confirming, setConfirming] = useState<"token" | "delete" | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const expiresOn = portal.expiresAt
     ? new Date(portal.expiresAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
     : "";
@@ -46,46 +50,59 @@ export function PortalSettings({
   const saveText = () => {
     const problem = slugError(slug);
     if (problem) return notify(problem);
-    void save({ slug, welcomeMessage });
+    void save({ slug, clientName, clientEmail, welcomeMessage });
   };
+
+  const toggles = (keys: readonly PortalPermission[]) =>
+    keys.map((key) => (
+      <Toggle
+        key={key}
+        label={PORTAL_PERMISSIONS[key]}
+        checked={portal[key]}
+        disabled={busy}
+        onChange={(checked) => void save({ [key]: checked })}
+      />
+    ));
 
   return (
     <div className="space-y-5">
-      <Panel title="Portal link">
+      <Panel title="Portal URL and code">
         <p className="font-mono text-[12.5px] break-all text-zinc-700">{portalLink(portal)}</p>
         <div className="flex flex-wrap gap-2">
-          <CopyLinkButton portal={portal} />
-          <WhatsAppButton portal={portal} />
-          {confirming === "token" ? (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  await save({ regenerateToken: true }, "New link ready. The old one no longer works.");
-                  setConfirming(null);
-                }}
-                className={dangerButton}
-              >
-                Replace link now
-              </button>
-              <button type="button" onClick={() => setConfirming(null)} className={smallButton}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => setConfirming("token")} className={smallButton}>
-              Regenerate token
-            </button>
-          )}
+          <CopyButton text={() => portalLink(portal)} label="Copy URL" />
+          <RegenerateCode portal={portal} onChanged={onChanged} notify={notify} />
         </div>
         <p className="text-[12.5px] text-zinc-500">
-          Portal code: <span className="font-mono text-zinc-800">{portal.token}</span>. Anyone
-          with the link or the code can open the portal. Regenerating stops both from working.
+          Only a scrambled copy of the code is stored, so an old one cannot be shown again. If the client lost it,
+          make a new one.
         </p>
       </Panel>
 
       <Panel title="Details">
+        <Labelled label="Client name (blank uses the collection's)">
+          <input
+            value={clientName}
+            maxLength={LIMITS.name}
+            placeholder={portal.collectionName}
+            onChange={(e) => setClientName(e.target.value)}
+            className={field}
+          />
+        </Labelled>
+        <Labelled label="Client email (gets request updates)">
+          <input
+            type="email"
+            value={clientEmail}
+            maxLength={200}
+            autoComplete="off"
+            onChange={(e) => setClientEmail(e.target.value)}
+            className={field}
+          />
+        </Labelled>
+        {!portal.emailEnabled && (
+          <p className="text-[12.5px] text-amber-700">
+            Emails are off until RESEND_API_KEY and RESEND_FROM are set on the server.
+          </p>
+        )}
         <Labelled label="Slug (changing it breaks links you already sent)">
           <input
             value={slug}
@@ -106,7 +123,11 @@ export function PortalSettings({
         <button
           type="button"
           disabled={
-            busy || (slug === portal.slug && welcomeMessage === portal.welcomeMessage)
+            busy ||
+            (slug === portal.slug &&
+              clientName === portal.clientName &&
+              clientEmail === portal.clientEmail &&
+              welcomeMessage === portal.welcomeMessage)
           }
           onClick={saveText}
           className={primary}
@@ -153,15 +174,18 @@ export function PortalSettings({
       </Panel>
 
       <Panel title="What the client can see and do">
-        {(Object.keys(PORTAL_PERMISSIONS) as PortalPermission[]).map((key) => (
-          <Toggle
-            key={key}
-            label={PORTAL_PERMISSIONS[key]}
-            checked={portal[key]}
-            disabled={busy}
-            onChange={(checked) => void save({ [key]: checked })}
-          />
-        ))}
+        {toggles(
+          (Object.keys(PORTAL_PERMISSIONS) as PortalPermission[]).filter(
+            (key) => !PAYMENT_DISPLAY.includes(key)
+          )
+        )}
+      </Panel>
+
+      <Panel title="Payment details shown to this client">
+        {toggles(PAYMENT_DISPLAY)}
+        <p className="text-[12.5px] text-zinc-500">
+          The UPI ID and bank account themselves are in Portals → Payment details.
+        </p>
       </Panel>
 
       <Panel title="Danger zone" danger>
@@ -172,14 +196,14 @@ export function PortalSettings({
             onClick={() =>
               void save(
                 { isActive: !portal.isActive },
-                portal.isActive ? "Portal deactivated" : "Portal activated"
+                portal.isActive ? "Portal paused" : "Portal resumed"
               )
             }
             className={smallButton}
           >
-            {portal.isActive ? "Deactivate portal" : "Activate portal"}
+            {portal.isActive ? "Pause portal" : "Resume portal"}
           </button>
-          {confirming === "delete" ? (
+          {confirming ? (
             <>
               <button
                 type="button"
@@ -191,18 +215,18 @@ export function PortalSettings({
               >
                 Yes, delete it
               </button>
-              <button type="button" onClick={() => setConfirming(null)} className={smallButton}>
+              <button type="button" onClick={() => setConfirming(false)} className={smallButton}>
                 Cancel
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setConfirming("delete")} className={dangerButton}>
+            <button type="button" onClick={() => setConfirming(true)} className={dangerButton}>
               Delete portal
             </button>
           )}
         </div>
         <p className="text-[12.5px] text-zinc-600">
-          Deleting removes this portal&apos;s requests, messages, deliverables, milestones, files
+          Deleting removes this portal&apos;s requests, messages, deliverables, files
           and activity for good. The collection, its tasks and payments stay.
         </p>
       </Panel>

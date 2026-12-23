@@ -21,13 +21,16 @@ export async function GET() {
           action: true,
           details: true,
           createdAt: true,
-          portal: { select: { collection: { select: { name: true } } } },
+          portal: { select: { clientName: true, collection: { select: { name: true } } } },
         },
       }),
     ]);
     return reply({
       count,
-      items: items.map(({ portal, ...item }) => ({ ...item, name: portal.collection.name })),
+      items: items.map(({ portal, ...item }) => ({
+        ...item,
+        name: portal.clientName || portal.collection.name,
+      })),
     });
   } catch (error) {
     console.error("GET /api/portal/admin/notifications failed:", error);

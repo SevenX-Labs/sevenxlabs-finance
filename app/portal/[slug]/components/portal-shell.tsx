@@ -5,12 +5,13 @@ import {
   FolderOpen,
   LayoutDashboard,
   ListTodo,
+  LogOut,
   MessageSquare,
   type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { Activity, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { Activity, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   pick,
   PORTAL_TABS,
@@ -18,12 +19,13 @@ import {
   type PortalData,
   type PortalTab,
 } from "@/lib/portal";
+import { send } from "@/lib/portal-client";
 import { DashboardSection } from "./dashboard-section";
-import { DeliverablesSection } from "./deliverables-section";
 import { FilesSection } from "./files-section";
 import { MessagesSection } from "./messages-section";
 import { PaymentSection } from "./payment-section";
-import { usePortalHome } from "./portal-provider";
+import { NotificationsPrompt, stopNotifications } from "./notifications";
+import { usePortalBase, usePortalHome } from "./portal-provider";
 import { StatusBadge } from "./status-badge";
 import { TasksSection } from "./tasks-section";
 
@@ -48,7 +50,7 @@ export function TabLink({
   children: ReactNode;
 }) {
   const home = usePortalHome();
-  const href = tab === "dashboard" ? home : `${home}&tab=${tab}`;
+  const href = tab === "dashboard" ? home : `${home}?tab=${tab}`;
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // new tab or window
     e.preventDefault();
@@ -90,6 +92,16 @@ export function PortalShell({
       : 0,
   };
 
+  const base = usePortalBase();
+  const home = usePortalHome();
+  const [leaving, setLeaving] = useState(false);
+  const logOut = async () => {
+    setLeaving(true);
+    await stopNotifications(base, home);
+    await send(`${base}/logout`, "POST");
+    window.location.assign(home); // a full load, so nothing stays in memory
+  };
+
   // Screen readers and keyboards should land on the new page, not the old link
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(tab);
@@ -110,7 +122,9 @@ export function PortalShell({
     <div className="flex flex-1 flex-col md:flex-row">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-gray-200 bg-white p-4 md:flex">
         <Logo />
-        <p className="mt-4 px-2 text-[16px] font-semibold break-words">{data.name}</p>
+        <p className="mt-4 px-2 text-[16px] font-semibold break-words">
+          <Title name={data.name} />
+        </p>
         <div className="mt-2 px-2">
           <StatusBadge status={data.projectStatus} />
         </div>
@@ -135,15 +149,32 @@ export function PortalShell({
             );
           })}
         </nav>
-        <p className="mt-auto px-2 text-[12px] text-[#666666]">
+        <button
+          type="button"
+          disabled={leaving}
+          onClick={logOut}
+          className="mt-auto mb-3 flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-[#666666] hover:bg-gray-50 hover:text-[#111111] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none"
+        >
+          <LogOut aria-hidden className="h-[18px] w-[18px]" /> Logout
+        </button>
+        <p className="px-2 text-[12px] text-[#666666]">
           <PoweredBy />
         </p>
       </aside>
 
       <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-4 md:hidden">
         <Logo />
-        <p className="min-w-0 flex-1 truncate font-semibold">{data.name}</p>
-        <StatusBadge status={data.projectStatus} />
+        <p className="min-w-0 flex-1 truncate font-semibold">
+          <Title name={data.name} />
+        </p>
+        <button
+          type="button"
+          disabled={leaving}
+          onClick={logOut}
+          className="-mr-2 flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-[#666666]"
+        >
+          <LogOut aria-hidden className="h-4 w-4" /> Logout
+        </button>
       </header>
 
       <main
@@ -161,7 +192,12 @@ export function PortalShell({
         <p className="mt-1 break-words text-[#666666]">{TABS[tab].intro || data.welcomeMessage}</p>
 
         <div className="mt-5 space-y-4 md:space-y-5">
-          {tab === "dashboard" && <DashboardSection data={data} />}
+          {tab === "dashboard" && (
+            <>
+              {data.requests && <NotificationsPrompt />}
+              <DashboardSection data={data} />
+            </>
+          )}
           {tab === "payments" && data.payments && (
             <PaymentSection
               payments={data.payments}
@@ -170,20 +206,16 @@ export function PortalShell({
               uploadsEnabled={data.uploadsEnabled}
             />
           )}
-          {tab === "files" && data.deliverables && (
-            <DeliverablesSection
-              items={data.deliverables}
-              allowFeedback={data.permissions.allowFeedback}
-            />
-          )}
-          {tab === "files" && data.files && (
-            <FilesSection items={data.files} uploadsEnabled={data.uploadsEnabled} />
-          )}
         </div>
         {/* Kept while hidden, so half-written text survives a look at another page */}
         {shown.tasks && (
           <Activity mode={tab === "tasks" ? "visible" : "hidden"}>
             <TasksSection data={data} />
+          </Activity>
+        )}
+        {shown.files && (
+          <Activity mode={tab === "files" ? "visible" : "hidden"}>
+            <FilesSection data={data} />
           </Activity>
         )}
         {data.messages && (
@@ -223,6 +255,12 @@ export function PortalShell({
     </div>
   );
 }
+
+const Title = ({ name }: { name: string }) => (
+  <>
+    SevenX <span className="text-[#666666]">×</span> {name}
+  </>
+);
 
 function Logo() {
   return (

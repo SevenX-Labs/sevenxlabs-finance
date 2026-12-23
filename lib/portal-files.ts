@@ -1,7 +1,14 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Portal } from "@/lib/generated/prisma/client";
-import { cleanText, LIMITS, MAX_FILE_BYTES, MAX_SCREENSHOT_BYTES } from "@/lib/portal";
+import {
+  cleanText,
+  FILE_PURPOSE_IDS,
+  LIMITS,
+  MAX_FILE_BYTES,
+  MAX_SCREENSHOT_BYTES,
+  pick,
+} from "@/lib/portal";
 import { isUuid } from "@/lib/portal-auth";
 import { isUniqueViolation } from "@/lib/portal-admin";
 import { prisma } from "@/lib/prisma";
@@ -147,15 +154,24 @@ export async function addSharedFile(
 ): Promise<{ id: string; fileName: string } | null> {
   const file = await acceptUpload(portal, "files", body.attachment);
   if (!file) return null;
+  // The name typed in the form, with the real extension kept on
+  const ext = file.path.slice(file.path.lastIndexOf("."));
+  const title = cleanText(body.title, 150).replace(/[\\/"]/g, "_");
+  const fileName = !title
+    ? file.name
+    : title.toLowerCase().endsWith(ext)
+      ? title
+      : `${title}${ext}`;
   try {
     return await prisma.portalFile.create({
       data: {
         portalId: portal.id,
         uploadedBy,
-        fileName: file.name,
+        fileName,
         filePath: file.path,
         fileSize: file.size,
         note: cleanText(body.note, LIMITS.note),
+        purpose: pick(FILE_PURPOSE_IDS, body.purpose) ?? "other",
       },
       select: { id: true, fileName: true },
     });

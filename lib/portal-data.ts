@@ -1,6 +1,7 @@
 import "server-only";
 import type { Portal } from "@/lib/generated/prisma/client";
 import {
+  formatMoney,
   PORTAL_PERMISSIONS,
   todayIST,
   type PaymentDetails,
@@ -14,6 +15,14 @@ import { uploadsEnabled } from "@/lib/portal-files";
 import { prisma } from "@/lib/prisma";
 
 const DAY_MS = 86_400_000;
+const RECENT = 8;
+const REQUEST_NEWS: Record<string, string> = {
+  pending_review: "sent",
+  accepted: "accepted",
+  in_progress: "in progress",
+  done: "marked done",
+  declined: "declined",
+};
 
 /**
  * Everything the client may see, read live. Fields are picked one by one: a
@@ -23,7 +32,7 @@ const DAY_MS = 86_400_000;
 export async function getPortalData(portal: Portal): Promise<PortalData> {
   const portalId = portal.id;
   const newestFirst = { createdAt: "desc" } as const;
-  const [collection, taskCounts, tasks, payments, requests, deliverables, files, milestones, messages] =
+  const [collection, tasks, payments, requests, deliverables, files, messages, submissions] =
     await Promise.all([
       prisma.collection.findUniqueOrThrow({
         where: { id: portal.collectionId },
@@ -33,11 +42,6 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
           retainerCurrency: true,
           retainerCycle: true,
         },
-      }),
-      prisma.workspaceTask.groupBy({
-        by: ["status"],
-        where: { collectionId: portal.collectionId },
-        _count: true,
       }),
       portal.showTasks
         ? prisma.workspaceTask.findMany({
@@ -58,25 +62,48 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
         ? prisma.portalDeliverable.findMany({ where: { portalId }, orderBy: newestFirst })
         : null,
       portal.showFiles ? listSharedFiles(portalId) : null,
-      portal.showMilestones
-        ? prisma.portalMilestone.findMany({
-            where: { portalId },
-            orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-          })
-        : null,
       portal.allowMessages
         ? prisma.portalMessage.findMany({ where: { portalId }, orderBy: newestFirst, take: 200 })
         : null,
+      portal.showPayments
+        ? prisma.portalPaymentSubmission.findMany({
+            where: { portalId, status: "verified" },
+            orderBy: { verifiedAt: "desc" },
+            take: RECENT,
+            select: { id: true, amount: true, currency: true, verifiedAt: true },
+          })
+        : null,
     ]);
 
-  const total = taskCounts.reduce((sum, t) => sum + t._count, 0);
-  const done = taskCounts.find((t) => t.status === "done")?._count ?? 0;
+  // Newest first, from every page the client can open
+  const recent: PortalData["recent"] = [];
+  const add = (id: string, text: string, date: Date | null) => {
+    if (date) recent.push({ id, text, date: date.toISOString() });
+  };
+  for (const r of requests ?? []) {
+    add(r.id, `Request “${r.title}” ${REQUEST_NEWS[r.status] ?? "updated"}`, r.updatedAt);
+  }
+  for (const d of deliverables ?? []) {
+    if (d.status === "completed") add(d.id, `New deliverable shared: “${d.title}”`, d.createdAt);
+  }
+  for (const f of files ?? []) {
+    if (f.uploadedBy === "admin") {
+      add(f.id, `New file shared: “${f.fileName}”`, new Date(f.createdAt));
+    }
+  }
+  for (const m of messages ?? []) {
+    if (m.sender === "admin") add(m.id, "New message from SevenX Labs", m.createdAt);
+  }
+  for (const p of submissions ?? []) {
+    add(p.id, `Payment of ${formatMoney(p.amount, p.currency)} verified`, p.verifiedAt);
+  }
+  recent.sort((a, b) => b.date.localeCompare(a.date)).splice(RECENT);
 
   return {
-    name: collection.name,
+    name: portal.clientName || collection.name,
     welcomeMessage: portal.welcomeMessage,
     projectStatus: portal.projectStatus as ProjectStatus,
-    progress: total > 0 ? { done, total } : null,
+    recent,
     permissions: Object.fromEntries(
       Object.keys(PORTAL_PERMISSIONS).map((k) => [k, portal[k as PortalPermission]])
     ) as Record<PortalPermission, boolean>,
@@ -107,6 +134,7 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
         type: r.type,
         title: r.title,
         description: r.description,
+        items: r.items as string[],
         status: r.status,
         declineReason: r.declineReason,
         createdAt: r.createdAt.toISOString(),
@@ -117,17 +145,18 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
         title: d.title,
         status: d.status,
         clientStatus: d.clientStatus,
-        fileName: portal.showFiles && d.status === "completed" ? d.fileName : null,
+        // Work in progress is announced, not handed over
+        ...(d.status === "completed"
+          ? {
+              fileName: portal.showFiles ? d.fileName : null,
+              fileSize: d.fileSize,
+              linkUrl: d.linkUrl,
+              note: d.note,
+            }
+          : { fileName: null, fileSize: null, linkUrl: "", note: "" }),
         createdAt: d.createdAt.toISOString(),
       })) ?? null,
     files,
-    milestones:
-      milestones?.map((m) => ({
-        id: m.id,
-        title: m.title,
-        status: m.status,
-        dueDate: m.dueDate?.toISOString() ?? null,
-      })) ?? null,
     messages:
       messages
         ?.map((m) => ({
@@ -148,6 +177,16 @@ export async function listSharedFiles(portalId: string): Promise<SharedFile[]> {
     omit: { portalId: true, filePath: true },
   });
   return rows.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() }));
+}
+
+/** The money figures on the admin's overview. */
+export async function getPaymentTotals(portal: Portal) {
+  const items = await getPayments(portal);
+  const { currency, outstanding } = summarise(items);
+  const paid = items
+    .filter((p) => p.status === "paid" && p.currency === currency)
+    .reduce((sum, p) => sum + p.amount, 0);
+  return { currency, outstanding, paid };
 }
 
 async function getPayments(portal: Portal): Promise<PortalPayment[]> {
@@ -229,6 +268,13 @@ function summarise(items: PortalPayment[]) {
   };
 }
 
+/** All that someone without the access code gets to see. */
+export async function getClientName(portal: Portal): Promise<string> {
+  if (portal.clientName) return portal.clientName;
+  const where = { id: portal.collectionId };
+  return (await prisma.collection.findUniqueOrThrow({ where, select: { name: true } })).name;
+}
+
 /** Bank details: only for the server-rendered page, never a JSON route. */
 export async function getPaymentDetails(portal: Portal): Promise<PaymentDetails | null> {
   if (!portal.showPayments || !portal.showPayButton) return null;
@@ -236,5 +282,11 @@ export async function getPaymentDetails(portal: Portal): Promise<PaymentDetails 
     where: { userId: portal.userId },
     omit: { userId: true, updatedAt: true },
   });
-  return info && (info.upiId || info.accountNumber) ? info : null;
+  if (!info) return null;
+  const shown = {
+    ...info,
+    ...(!portal.showUpi && { upiId: "", qrImageUrl: "" }),
+    ...(!portal.showBank && { bankName: "", accountHolder: "", accountNumber: "", ifscCode: "" }),
+  };
+  return shown.upiId || shown.accountNumber ? shown : null;
 }

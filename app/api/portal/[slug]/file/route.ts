@@ -9,7 +9,7 @@ import {
 import { redirectToFile } from "@/lib/portal-files";
 import { prisma } from "@/lib/prisma";
 
-/** ?deliverable=<id> for finished work, or ?shared=<id> for the Files section */
+/** ?deliverable=<id> or ?shared=<id>. With &view=1 it opens instead of saving. */
 export const GET = clientRoute(["showFiles"], async (portal, request) => {
   const query = new URL(request.url).searchParams;
   const shared = query.get("shared");
@@ -32,7 +32,10 @@ export const GET = clientRoute(["showFiles"], async (portal, request) => {
   }
   if (!file) return fail(404, "File not found.");
   if (!(await withinRateLimit(`${portal.id}:download`, 100))) return tooMany();
-  const response = await redirectToFile(file.path, file.name);
+  const response = await redirectToFile(
+    file.path,
+    query.has("view") ? undefined : file.name
+  );
   if (!response) return fail(404, "File not found.");
   if (!file.own) await logPortalActivity(portal.id, "downloaded_file", { title: file.name });
   return response;

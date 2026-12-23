@@ -35,6 +35,7 @@ export type AuditAction =
   | "portal.created"
   | "portal.updated"
   | "portal.token.regenerated"
+  | "portal.code.regenerated"
   | "portal.deleted"
   | "portal.payment.verified"
   | "portal.payment.rejected"

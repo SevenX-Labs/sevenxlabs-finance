@@ -38,6 +38,25 @@ CREATE TABLE IF NOT EXISTS "portal_tokens" (
 
 -- Added after the first release, so existing tables need it too
 ALTER TABLE "portal_tokens" ADD COLUMN IF NOT EXISTS "show_tasks" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "portal_tokens"
+  ADD COLUMN IF NOT EXISTS "access_code_hash" TEXT,
+  ADD COLUMN IF NOT EXISTS "client_name" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "client_email" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "show_upi" BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS "show_bank" BOOLEAN NOT NULL DEFAULT true;
+
+CREATE TABLE IF NOT EXISTS "portal_push_devices" (
+    "endpoint" TEXT NOT NULL,
+    "portal_id" UUID NOT NULL,
+    "p256dh" TEXT NOT NULL,
+    "auth" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "portal_push_devices_pkey" PRIMARY KEY ("endpoint"),
+    CONSTRAINT "portal_push_devices_portal_id_fkey"
+      FOREIGN KEY ("portal_id") REFERENCES "portal_tokens"("id")
+      ON DELETE CASCADE ON UPDATE CASCADE
+);
 
 CREATE TABLE IF NOT EXISTS "payment_info" (
     "user_id" UUID NOT NULL,
@@ -98,6 +117,11 @@ CREATE TABLE IF NOT EXISTS "portal_files" (
     CONSTRAINT "portal_files_uploaded_by_check" CHECK ("uploaded_by" IN ('client', 'admin'))
 );
 
+ALTER TABLE "portal_task_requests" ADD COLUMN IF NOT EXISTS "items" JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE "portal_files" ADD COLUMN IF NOT EXISTS "purpose" TEXT NOT NULL DEFAULT 'other'
+  CONSTRAINT "portal_files_purpose_check"
+  CHECK ("purpose" IN ('brief', 'contract', 'assets', 'report', 'invoice', 'other'));
+
 CREATE TABLE IF NOT EXISTS "portal_deliverables" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "portal_id" UUID NOT NULL,
@@ -120,6 +144,11 @@ CREATE TABLE IF NOT EXISTS "portal_deliverables" (
     CONSTRAINT "portal_deliverables_status_check" CHECK ("status" IN ('in_progress', 'completed')),
     CONSTRAINT "portal_deliverables_client_status_check" CHECK ("client_status" IN ('pending', 'approved', 'changes_requested'))
 );
+
+ALTER TABLE "portal_deliverables"
+  ADD COLUMN IF NOT EXISTS "file_size" INTEGER,
+  ADD COLUMN IF NOT EXISTS "link_url" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS "note" TEXT NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS "portal_feedback" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
@@ -221,6 +250,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "portal_tokens_token_key" ON "portal_tokens"("
 CREATE UNIQUE INDEX IF NOT EXISTS "portal_tokens_slug_key" ON "portal_tokens"("slug");
 CREATE UNIQUE INDEX IF NOT EXISTS "portal_task_requests_linked_task_id_key" ON "portal_task_requests"("linked_task_id");
 CREATE INDEX IF NOT EXISTS "portal_task_requests_portal_id_created_at_idx" ON "portal_task_requests"("portal_id", "created_at" DESC);
+CREATE INDEX IF NOT EXISTS "portal_push_devices_portal_id_idx" ON "portal_push_devices"("portal_id");
 CREATE UNIQUE INDEX IF NOT EXISTS "portal_files_file_path_key" ON "portal_files"("file_path");
 CREATE INDEX IF NOT EXISTS "portal_files_portal_id_created_at_idx" ON "portal_files"("portal_id", "created_at" DESC);
 CREATE INDEX IF NOT EXISTS "portal_deliverables_portal_id_created_at_idx" ON "portal_deliverables"("portal_id", "created_at" DESC);
@@ -246,6 +276,7 @@ BEGIN
     'payment_info',
     'portal_task_requests',
     'portal_files',
+    'portal_push_devices',
     'portal_deliverables',
     'portal_feedback',
     'portal_messages',

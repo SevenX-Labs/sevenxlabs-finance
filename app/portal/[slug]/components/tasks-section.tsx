@@ -105,6 +105,15 @@ export function TasksSection({ data }: { data: PortalData }) {
                   </p>
                   <StatusBadge status={status} />
                 </div>
+                {request && request.items.length > 0 && (
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-[#666666]">
+                    {request.items.map((item, i) => (
+                      <li key={i} className="break-words">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {request?.description && (
                   <p className="mt-1 break-words whitespace-pre-wrap text-[#666666]">
                     {request.description}

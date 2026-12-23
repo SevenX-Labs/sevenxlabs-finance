@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: "Client Portal · SevenX Labs",
   description: "Your project dashboard",
   robots: { index: false, follow: false },
-  // The key is in the URL, so never send it to another site
+  // The address names the client, so never send it to another site
   referrer: "no-referrer",
 };
 

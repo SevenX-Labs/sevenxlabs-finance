@@ -24,6 +24,8 @@ interface Deliverable {
   status: string;
   clientStatus: string;
   fileName: string | null;
+  linkUrl: string;
+  note: string;
   createdAt: string;
   feedback: { comment: string; feedbackType: string }[];
 }
@@ -58,6 +60,8 @@ export function ClientDeliverables({ portal, notify }: TabProps) {
       }
       return send(url, method, {
         title: form.get("title"),
+        note: form.get("note"),
+        linkUrl: form.get("linkUrl"),
         status: form.get("status") ?? "completed",
         ...body,
         attachment,
@@ -111,7 +115,19 @@ export function ClientDeliverables({ portal, notify }: TabProps) {
             </select>
           </Labelled>
           {fileInput}
+          <Labelled label="Link (optional)">
+            <input
+              name="linkUrl"
+              type="url"
+              maxLength={500}
+              placeholder="https://…"
+              className={field}
+            />
+          </Labelled>
         </div>
+        <Labelled label="Description (optional)">
+          <textarea name="note" rows={2} maxLength={LIMITS.note} className={field} />
+        </Labelled>
         {!portal.uploadsEnabled && (
           <p className="text-[12.5px] text-amber-700">
             To share files, set SUPABASE_SERVICE_ROLE_KEY on the server.
@@ -135,11 +151,11 @@ export function ClientDeliverables({ portal, notify }: TabProps) {
                   {d.status === "in_progress" ? (
                     <Tag tone="blue">In progress</Tag>
                   ) : changes ? (
-                    <Tag tone="red">Changes requested</Tag>
+                    <Tag tone="red">Needs changes</Tag>
                   ) : d.clientStatus === "approved" ? (
                     <Tag tone="green">Approved</Tag>
                   ) : (
-                    <Tag tone="amber">Awaiting feedback</Tag>
+                    <Tag tone="amber">Pending review</Tag>
                   )}
                 </div>
                 <p className="text-[12.5px] text-zinc-500">Shared {formatMoment(d.createdAt)}</p>
@@ -152,9 +168,20 @@ export function ClientDeliverables({ portal, notify }: TabProps) {
                     <span className="truncate">{d.fileName}</span>
                   </a>
                 )}
+                {d.linkUrl && (
+                  <a
+                    href={d.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block truncate font-medium text-zinc-900 underline underline-offset-2"
+                  >
+                    {d.linkUrl}
+                  </a>
+                )}
+                {d.note && <p className="break-words whitespace-pre-wrap">{d.note}</p>}
                 {d.feedback[0]?.comment && (
                   <p className="rounded-xl bg-zinc-50 p-3 break-words whitespace-pre-wrap">
-                    “{d.feedback[0].comment}”
+                    Client: “{d.feedback[0].comment}”
                   </p>
                 )}
                 {d.status === "in_progress" && (

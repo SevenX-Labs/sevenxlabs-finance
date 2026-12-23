@@ -86,13 +86,13 @@ redirect list), or a separate Supabase project with RP ID `localhost`.
 Every API route must start with `authorize()` from `lib/auth/guard.ts`.
 `proxy.ts` only does a first pass. The exception is the client portal: its
 public routes use `clientRoute()` from `lib/portal-auth.ts`, which checks the
-client's token, and its admin routes use `adminRoute()`, which calls
+client's session, and its admin routes use `adminRoute()`, which calls
 `authorize()`.
 
 ## Client portal
 
-Gives each client (a Workspace collection) a page with live payments, progress,
-deliverables, requests and messages. Managed in
+Gives each client (a Workspace collection) a page with live payments, deliverables,
+files, requests and messages. Managed in
 Workspace → Portals.
 
 1. **Database and file bucket** – run this *before* deploying the code:
@@ -107,6 +107,18 @@ Workspace → Portals.
 3. **Payment details** – fill in Workspace → Portals → Payment details. They appear on the
    portals created by that user; without them there is no Pay Now button.
 
-A portal link is `/portal/<slug>?key=<token>`. The token is the only credential:
-the slug comes from the client's name, so it can be guessed and grants nothing.
-Regenerating the token stops the old link and code.
+4. **Email (optional)** – set `RESEND_API_KEY` and `RESEND_FROM` (an address on a
+   domain verified with Resend) to email access codes and request updates.
+
+5. **Browser notifications (optional)** – run `npx web-push generate-vapid-keys`
+   and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. The public key
+   is built into the page, so redeploy after setting it.
+
+A portal lives at `/portal/<slug>`. The slug can be guessed and only shows the
+client's name. To get in, the client types a 6-character access code, which is
+shown to the admin once and stored as a salted scrypt hash. The browser then
+holds a 30-day HTTP-only cookie, `sx_portal_token`. Wrong codes are limited to 5
+per visitor every 15 minutes. Regenerating the code logs everyone out.
+
+Portals from before access codes have none yet: their old `?key=` link works
+until the first code is created.

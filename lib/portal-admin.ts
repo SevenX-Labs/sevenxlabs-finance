@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { emailEnabled, notifyRequestStatus } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 export const isUniqueViolation = (error: unknown) =>
@@ -25,11 +26,16 @@ export const PORTAL_SUMMARY = {
 export function toSummary(
   portal: Prisma.PortalGetPayload<{ include: typeof PORTAL_SUMMARY }>
 ) {
-  const { collection, _count, activity, userId, ...rest } = portal;
+  // Never sent to a browser: they open the portal
+  const { collection, _count, activity, userId, token, accessCodeHash, ...rest } = portal;
   void userId;
+  void token;
   return {
     ...rest,
-    name: collection.name,
+    hasAccessCode: accessCodeHash !== null,
+    emailEnabled: emailEnabled(),
+    name: portal.clientName || collection.name,
+    collectionName: collection.name,
     pendingRequests: _count.taskRequests,
     unreadMessages: _count.messages,
     pendingPayments: _count.submissions,
@@ -48,18 +54,27 @@ export async function countWaiting(): Promise<number> {
 }
 
 /**
- * Keeps a client's request in step with the Kanban task made from it. Never
- * throws: the portal must not get in the way of moving a task.
+ * Keeps a client's request in step with the Kanban task made from it, and tells
+ * the client. Never throws: the portal must not get in the way of moving a task.
  */
-export async function syncRequestWithTask(taskId: string, status: string) {
+export async function syncRequestWithTask(taskId: string, taskStatus: string, origin: string) {
+  const status =
+    taskStatus === "done" ? "done" : taskStatus === "todo" ? "accepted" : "in_progress";
   try {
-    await prisma.portalTaskRequest.updateMany({
-      where: { linkedTaskId: taskId },
-      data: {
-        status:
-          status === "done" ? "done" : status === "todo" ? "accepted" : "in_progress",
+    const { count } = await prisma.portalTaskRequest.updateMany({
+      // A declined request keeps its task but no longer follows it
+      where: {
+        linkedTaskId: taskId,
+        status: { in: ["accepted", "in_progress", "done"], not: status },
       },
+      data: { status },
     });
+    if (count === 0) return;
+    const { portal, ...request } = await prisma.portalTaskRequest.findUniqueOrThrow({
+      where: { linkedTaskId: taskId },
+      include: { portal: true },
+    });
+    notifyRequestStatus(portal, request, origin);
   } catch (error) {
     console.error("Portal request sync failed:", error);
   }

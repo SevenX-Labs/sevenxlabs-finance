@@ -2,6 +2,7 @@ import { logAudit } from "@/lib/audit";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
   cleanText,
+  isEmail,
   LIMITS,
   pick,
   PORTAL_PERMISSIONS,
@@ -9,17 +10,27 @@ import {
   slugError,
   type PortalPermission,
 } from "@/lib/portal";
-import { adminRoute, createToken, fail, readBody, reply } from "@/lib/portal-auth";
+import { adminRoute, fail, newAccess, readBody, reply } from "@/lib/portal-auth";
 import { isUniqueViolation, PORTAL_SUMMARY, toSummary } from "@/lib/portal-admin";
+import { getPaymentTotals } from "@/lib/portal-data";
 import { removeFiles, uploadsEnabled } from "@/lib/portal-files";
 import { prisma } from "@/lib/prisma";
 
 const load = (id: string) =>
   prisma.portal.findUniqueOrThrow({ where: { id }, include: PORTAL_SUMMARY });
 
-export const GET = adminRoute(async (portal) =>
-  reply({ ...toSummary(await load(portal.id)), uploadsEnabled: uploadsEnabled() })
-);
+export const GET = adminRoute(async (portal) => {
+  const [row, totalRequests, payments] = await Promise.all([
+    load(portal.id),
+    prisma.portalTaskRequest.count({ where: { portalId: portal.id } }),
+    getPaymentTotals(portal),
+  ]);
+  return reply({
+    ...toSummary(row),
+    uploadsEnabled: uploadsEnabled(),
+    stats: { totalRequests, ...payments },
+  });
+});
 
 export const PATCH = adminRoute(async (portal, request, auth) => {
   const body = await readBody(request);
@@ -47,22 +58,35 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
     if (date && Number.isNaN(date.getTime())) return fail(400, "Invalid expiry date.");
     data.expiresAt = date;
   }
-  if (body.regenerateToken === true) data.token = createToken();
+  if (body.clientName !== undefined) {
+    data.clientName = cleanText(body.clientName, LIMITS.name);
+  }
+  if (body.clientEmail !== undefined) {
+    const email = cleanText(body.clientEmail, 200);
+    if (email && !isEmail(email)) return fail(400, "That email is not valid.");
+    data.clientEmail = email;
+  }
+  const access = body.regenerateCode === true ? await newAccess() : null;
+  if (access) Object.assign(data, access.data);
   const fields = Object.keys(data);
   if (fields.length === 0) return fail(400, "Nothing to change.");
 
   try {
-    await prisma.portal.update({ where: { id: portal.id }, data });
+    await prisma.portal.update({
+      where: { id: portal.id },
+      // Browsers signed in with the old code should not keep getting news
+      data: access ? { ...data, pushDevices: { deleteMany: {} } } : data,
+    });
   } catch (error) {
     if (isUniqueViolation(error)) return fail(409, "That slug is already in use.");
     throw error;
   }
   await logAudit(
     auth.userId,
-    data.token ? "portal.token.regenerated" : "portal.updated",
+    access ? "portal.code.regenerated" : "portal.updated",
     { slug: portal.slug, fields }
   );
-  return reply(toSummary(await load(portal.id)));
+  return reply({ ...toSummary(await load(portal.id)), accessCode: access?.code });
 });
 
 export const DELETE = adminRoute(async (portal, _request, auth) => {

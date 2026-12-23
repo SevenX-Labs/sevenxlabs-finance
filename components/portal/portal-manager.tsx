@@ -1,37 +1,39 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { ActivityList, ClientActivityLog } from "@/components/portal/client-activity-log";
+import { RegenerateCode } from "@/components/portal/access-code";
 import { ClientDeliverables } from "@/components/portal/client-deliverables";
 import { ClientFiles } from "@/components/portal/client-files";
 import { ClientMessages } from "@/components/portal/client-messages";
-import { ClientMilestones } from "@/components/portal/client-milestones";
 import { ClientPayments } from "@/components/portal/client-payments";
 import { ClientRequests } from "@/components/portal/client-requests";
 import { PortalSettings } from "@/components/portal/portal-settings";
 import {
   adminUrl,
-  CopyLinkButton,
+  CopyButton,
+  Pills,
   Placeholder,
+  portalLink,
   PortalStateTag,
   useLoad,
   type PortalSummary,
   type TabProps,
 } from "@/components/portal/shared";
 import { smallButton } from "@/components/settings/ui";
-import { portalPath } from "@/lib/portal";
+import { describeActivity, formatMoment, formatMoney } from "@/lib/portal";
 import { getRelativeTime } from "@/lib/workspace-helpers";
 
 const VIEWS = [
-  { id: "overview", label: "Overview" },
+  { id: "overview", label: "Overview", count: "pendingPayments" },
   { id: "requests", label: "Requests", count: "pendingRequests" },
-  { id: "payments", label: "Payments", count: "pendingPayments" },
   { id: "messages", label: "Messages", count: "unreadMessages" },
   { id: "deliverables", label: "Deliverables" },
-  { id: "files", label: "Files" },
-  { id: "milestones", label: "Milestones" },
-  { id: "activity", label: "Activity" },
   { id: "settings", label: "Settings" },
+] as const;
+
+const SHARING = [
+  { id: "deliverables", label: "For review" },
+  { id: "files", label: "Files" },
 ] as const;
 
 export function PortalManager({
@@ -48,7 +50,11 @@ export function PortalManager({
   notify: (message: string) => void;
 }) {
   const { data: portal, error, reload } = useLoad<PortalSummary>(adminUrl(portalId));
-  const view = VIEWS.find((v) => v.id === requested)?.id ?? "overview";
+  // "files" is the second half of Deliverables
+  const view =
+    requested === "files"
+      ? "deliverables"
+      : (VIEWS.find((v) => v.id === requested)?.id ?? "overview");
 
   const back = (
     <button type="button" onClick={onBack} className={smallButton}>
@@ -98,14 +104,20 @@ export function PortalManager({
       </div>
 
       <div role="tabpanel">
-        {view === "overview" && <Overview portal={portal} onView={onView} />}
+        {view === "overview" && <Overview {...tab} onView={onView} />}
         {view === "requests" && <ClientRequests {...tab} />}
-        {view === "payments" && <ClientPayments {...tab} />}
         {view === "messages" && <ClientMessages {...tab} />}
-        {view === "deliverables" && <ClientDeliverables {...tab} />}
-        {view === "files" && <ClientFiles {...tab} />}
-        {view === "milestones" && <ClientMilestones {...tab} />}
-        {view === "activity" && <ClientActivityLog portal={portal} />}
+        {view === "deliverables" && (
+          <div className="space-y-4">
+            <Pills
+              label="What to share"
+              options={SHARING}
+              value={requested === "files" ? "files" : "deliverables"}
+              onChange={onView}
+            />
+            {requested === "files" ? <ClientFiles {...tab} /> : <ClientDeliverables {...tab} />}
+          </div>
+        )}
         {view === "settings" && <PortalSettings {...tab} onDeleted={onBack} />}
       </div>
     </div>
@@ -114,54 +126,98 @@ export function PortalManager({
 
 function Overview({
   portal,
+  onChanged,
+  notify,
   onView,
-}: {
-  portal: PortalSummary;
-  onView: (view: string) => void;
-}) {
-  const stats = [
+}: TabProps & { onView: (view: string) => void }) {
+  const { stats } = portal;
+  const cards = stats && [
+    { label: "Total requests", value: stats.totalRequests, view: "requests" },
     { label: "Pending requests", value: portal.pendingRequests, view: "requests" },
-    { label: "Unread messages", value: portal.unreadMessages, view: "messages" },
-    { label: "Payments to verify", value: portal.pendingPayments, view: "payments" },
-    {
-      label: "Last visit",
-      value: portal.lastVisitAt ? getRelativeTime(portal.lastVisitAt) : "Never",
-      view: "activity",
-    },
+    { label: "Total paid", value: formatMoney(stats.paid, stats.currency) },
+    { label: "Pending payments", value: formatMoney(stats.outstanding, stats.currency) },
   ];
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white p-4">
-        <span className="mr-auto font-mono text-[12.5px] break-all text-zinc-600">
-          /portal/{portal.slug}
-        </span>
-        <CopyLinkButton portal={portal} />
-        <a
-          href={portalPath(portal.slug, portal.token)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={smallButton}
-        >
-          Open portal
-        </a>
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((s) => (
-          <button
-            key={s.label}
-            type="button"
-            onClick={() => onView(s.view)}
-            className="rounded-2xl border border-zinc-200 bg-white p-4 text-left hover:border-zinc-300"
+      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 text-[13px] text-zinc-600">
+        <p className="font-mono text-[12.5px] break-all text-zinc-800">{portalLink(portal)}</p>
+        <p>
+          Collection: <span className="text-zinc-900">{portal.collectionName}</span> · Access code:{" "}
+          <span className="text-zinc-900">{portal.hasAccessCode ? "set" : "not created yet"}</span>{" "}
+          · Last visit:{" "}
+          <span className="text-zinc-900">
+            {portal.lastVisitAt ? getRelativeTime(portal.lastVisitAt) : "never"}
+          </span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton text={() => portalLink(portal)} label="Copy URL" />
+          <a
+            href={adminUrl(portal.id, "/open")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={smallButton}
           >
-            <span className="block text-[12px] text-zinc-500">{s.label}</span>
-            <span className="mt-1 block text-[18px] font-bold text-zinc-950">{s.value}</span>
-          </button>
-        ))}
+            Open portal
+          </a>
+          <RegenerateCode portal={portal} onChanged={onChanged} notify={notify} />
+        </div>
       </div>
+      {cards && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {cards.map((c) => {
+            const body = (
+              <>
+                <span className="block text-[12px] text-zinc-500">{c.label}</span>
+                <span className="mt-1 block text-[18px] font-bold break-words text-zinc-950">
+                  {c.value}
+                </span>
+              </>
+            );
+            const { view } = c;
+            return view ? (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() => onView(view)}
+                className="rounded-2xl border border-zinc-200 bg-white p-4 text-left hover:border-zinc-300"
+              >
+                {body}
+              </button>
+            ) : (
+              <div key={c.label} className="rounded-2xl border border-zinc-200 bg-white p-4">
+                {body}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <ClientPayments portal={portal} notify={notify} onChanged={onChanged} />
       <section>
         <h3 className="mb-2 text-[13px] font-semibold text-zinc-500">Recent activity</h3>
-        <ActivityList portalId={portal.id} limit={5} />
+        <RecentActivity portalId={portal.id} />
       </section>
     </div>
+  );
+}
+
+function RecentActivity({ portalId }: { portalId: string }) {
+  const { data, error } = useLoad<{
+    items: { id: string; action: string; details: unknown; createdAt: string }[];
+  }>(adminUrl(portalId, "/activity"));
+  if (!data) return <Placeholder error={error}>Loading…</Placeholder>;
+  if (data.items.length === 0) return <Placeholder>Nothing yet.</Placeholder>;
+  return (
+    <ul className="divide-y divide-zinc-100 rounded-2xl border border-zinc-200 bg-white px-4">
+      {data.items.map((a) => (
+        <li key={a.id} className="flex flex-col gap-0.5 py-3 text-[13px] sm:flex-row sm:gap-4">
+          <time dateTime={a.createdAt} className="w-36 shrink-0 text-zinc-500">
+            {formatMoment(a.createdAt)}
+          </time>
+          <span className="min-w-0 break-words text-zinc-800">
+            {describeActivity(a.action, a.details)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

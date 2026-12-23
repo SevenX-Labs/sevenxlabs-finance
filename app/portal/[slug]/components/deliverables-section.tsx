@@ -1,8 +1,8 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { useState } from "react";
-import { formatDay, LIMITS, type PortalData } from "@/lib/portal";
+import { formatBytes, formatDay, LIMITS, type PortalData } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
 import { INPUT, PRIMARY, SECONDARY } from "../../styles";
 import { usePortalAction, usePortalBase } from "./portal-provider";
@@ -19,7 +19,7 @@ export function DeliverablesSection({
   allowFeedback: boolean;
 }) {
   return (
-    <Section title="Deliverables">
+    <Section>
       {items.length === 0 ? (
         <Empty>Finished work will appear here.</Empty>
       ) : (
@@ -56,16 +56,31 @@ function Deliverable({ item, allowFeedback }: { item: Item; allowFeedback: boole
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium break-words">{item.title}</p>
-          <p className="text-[12px] text-[#666666]">{formatDay(item.createdAt)}</p>
+          <p className="text-[12px] text-[#666666]">
+            {formatDay(item.createdAt)}
+            {item.fileSize !== null && ` · ${formatBytes(item.fileSize)}`}
+          </p>
         </div>
-        <StatusBadge status={completed && !waiting ? item.clientStatus : item.status} />
+        <StatusBadge status={!completed ? item.status : waiting ? "awaiting_review" : item.clientStatus} />
       </div>
-      {(item.fileName || (waiting && allowFeedback)) && (
+      {item.note && <p className="break-words whitespace-pre-wrap text-[#666666]">{item.note}</p>}
+      {(item.fileName || item.linkUrl || (waiting && allowFeedback)) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           {item.fileName && (
             <a href={`${base}/file?deliverable=${item.id}`} className={SECONDARY}>
               <Download className="h-4 w-4 shrink-0" />
-              <span className="max-w-56 truncate">{item.fileName}</span>
+              Download
+              <span className="max-w-44 truncate font-normal text-[#666666]">{item.fileName}</span>
+            </a>
+          )}
+          {item.linkUrl && (
+            <a
+              href={item.linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={SECONDARY}
+            >
+              <ExternalLink aria-hidden className="h-4 w-4 shrink-0" /> Open link
             </a>
           )}
           {waiting && allowFeedback && !asking && (
@@ -79,7 +94,7 @@ function Deliverable({ item, allowFeedback }: { item: Item; allowFeedback: boole
                 Approve
               </button>
               <button type="button" onClick={() => setAsking(true)} className={SECONDARY}>
-                Request changes
+                Request Changes
               </button>
             </>
           )}

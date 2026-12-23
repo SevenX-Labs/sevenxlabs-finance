@@ -12,7 +12,7 @@ import {
 } from "react";
 import { send } from "@/lib/portal-client";
 
-/** This client's API address and page address. Both include their token. */
+/** This client's API address and page address. */
 const PortalContext = createContext({ base: "", home: "" });
 export const usePortalBase = () => useContext(PortalContext).base;
 export const usePortalHome = () => useContext(PortalContext).home;

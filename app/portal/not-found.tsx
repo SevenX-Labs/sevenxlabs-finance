@@ -6,10 +6,10 @@ export default function PortalNotFound() {
   return (
     <PortalCard
       title="Portal not found"
-      text="This link is not valid. It may have been replaced by a newer one."
+      text="There is no portal at this address. Please check it with SevenX Labs."
     >
       <Link href="/portal" className={`${SECONDARY} mt-6 w-full`}>
-        Enter a portal code
+        Try another name
       </Link>
     </PortalCard>
   );

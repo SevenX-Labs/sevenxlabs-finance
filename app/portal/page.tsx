@@ -1,5 +1,5 @@
-import { CodeEntry } from "./code-entry";
+import { PortalFinder } from "./code-entry";
 
 export default function PortalEntryPage() {
-  return <CodeEntry />;
+  return <PortalFinder />;
 }

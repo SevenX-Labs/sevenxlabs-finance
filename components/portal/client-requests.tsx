@@ -5,6 +5,7 @@ import { Paperclip } from "lucide-react";
 import {
   adminUrl,
   Item,
+  Pills,
   Placeholder,
   primary,
   ReasonForm,
@@ -16,9 +17,13 @@ import {
 import { smallButton } from "@/components/settings/ui";
 import {
   formatMoment,
+  REQUEST_FLOW,
+  REQUEST_STATUS_IDS,
+  REQUEST_STATUSES,
   REQUEST_TYPE_IDS,
   REQUEST_TYPES,
   requestType,
+  type RequestStatus,
   type RequestType,
 } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
@@ -28,31 +33,54 @@ interface TaskRequest {
   type: string;
   title: string;
   description: string;
+  items: string[];
   priority: string;
-  status: string;
+  status: RequestStatus;
   declineReason: string;
   attachmentName: string | null;
   createdAt: string;
 }
 
-const STATUS: Record<string, { label: string; tone: "amber" | "blue" | "green" | "red" }> = {
-  pending_review: { label: "Pending review", tone: "amber" },
-  accepted: { label: "Accepted", tone: "blue" },
-  in_progress: { label: "In progress", tone: "blue" },
-  done: { label: "Done", tone: "green" },
-  declined: { label: "Declined", tone: "red" },
+const TONE: Record<RequestStatus, "amber" | "blue" | "orange" | "green" | "red"> = {
+  pending_review: "amber",
+  accepted: "blue",
+  in_progress: "orange",
+  done: "green",
+  declined: "red",
 };
+/** The button that moves a request to each status, and what to say afterwards. */
+const MOVE: Record<RequestStatus, { label: string; done: string }> = {
+  accepted: { label: "Accept", done: "Accepted and on your board" },
+  in_progress: { label: "In Progress", done: "Marked in progress" },
+  done: { label: "Done", done: "Marked done" },
+  declined: { label: "Decline", done: "Request declined" },
+  pending_review: { label: "Re-open", done: "Re-opened" },
+};
+const TYPES = [
+  { id: "all", label: "All types" },
+  ...REQUEST_TYPE_IDS.map((id) => ({
+    id,
+    label: `${REQUEST_TYPES[id].icon} ${REQUEST_TYPES[id].plural}`,
+  })),
+] as const;
+const STATUSES = [
+  { id: "all", label: "Any status" },
+  ...REQUEST_STATUS_IDS.map((id) => ({ id, label: REQUEST_STATUSES[id] })),
+] as const;
 
 export function ClientRequests({ portal, onChanged, notify }: TabProps) {
   const url = adminUrl(portal.id, "/tasks");
   const { data, error, reload } = useLoad<TaskRequest[]>(url);
   const { busy, run } = useAction(notify);
   const [declining, setDeclining] = useState<string | null>(null);
-
   const [type, setType] = useState<RequestType | "all">("all");
+  const [status, setStatus] = useState<RequestStatus | "all">("all");
 
-  const answer = async (requestId: string, body: object, message: string) => {
-    await run(() => send(url, "PATCH", { requestId, ...body }), message);
+  const move = async (requestId: string, to: RequestStatus, declineReason?: string) => {
+    await run(
+      () => send(url, "PATCH", { requestId, status: to, declineReason }),
+      MOVE[to].done
+    );
     setDeclining(null);
     reload();
     onChanged();
@@ -60,31 +88,14 @@ export function ClientRequests({ portal, onChanged, notify }: TabProps) {
 
   if (!data) return <Placeholder error={error}>Loading…</Placeholder>;
   if (data.length === 0) return <Placeholder>No requests from this client yet.</Placeholder>;
-  const shown = data.filter((r) => type === "all" || r.type === type);
+  const shown = data.filter(
+    (r) => (type === "all" || r.type === type) && (status === "all" || r.status === status)
+  );
   return (
     <div className="space-y-3">
-      <div
-        role="group"
-        aria-label="Filter by type"
-        className="flex gap-1.5 overflow-x-auto pb-1"
-      >
-        {(["all", ...REQUEST_TYPE_IDS] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={type === t}
-            onClick={() => setType(t)}
-            className={`min-h-10 shrink-0 rounded-full px-3.5 text-[13px] font-medium ${
-              type === t
-                ? "bg-zinc-950 text-white"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-            }`}
-          >
-            {t === "all" ? "All" : `${REQUEST_TYPES[t].icon} ${REQUEST_TYPES[t].plural}`}
-          </button>
-        ))}
-      </div>
-      {shown.length === 0 && <Placeholder>No requests of this type.</Placeholder>}
+      <Pills label="Filter by type" options={TYPES} value={type} onChange={setType} />
+      <Pills label="Filter by status" options={STATUSES} value={status} onChange={setStatus} />
+      {shown.length === 0 && <Placeholder>No requests match these filters.</Placeholder>}
       <ul className="space-y-3">
         {shown.map((r) => (
           <Item key={r.id}>
@@ -93,12 +104,26 @@ export function ClientRequests({ portal, onChanged, notify }: TabProps) {
                 {requestType(r.type).icon}{" "}
                 <span className="uppercase">{requestType(r.type).label}:</span> {r.title}
               </h3>
-              <Tag tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label ?? r.status}</Tag>
+              <Tag tone={TONE[r.status]}>
+                {r.status === "done" && "✅ "}
+                {REQUEST_STATUSES[r.status]}
+              </Tag>
             </div>
             <p className="text-[12.5px] text-zinc-500">
-              Submitted {formatMoment(r.createdAt)}
+              Client: {portal.name} · Submitted {formatMoment(r.createdAt)}
+              {r.items.length > 0 &&
+                ` · ${r.items.length} item${r.items.length === 1 ? "" : "s"}`}
               {r.priority !== "normal" && ` · ${r.priority} priority`}
             </p>
+            {r.items.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5">
+                {r.items.map((item, i) => (
+                  <li key={i} className="break-words">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
             {r.description && (
               <p className="break-words whitespace-pre-wrap">{r.description}</p>
             )}
@@ -114,38 +139,32 @@ export function ClientRequests({ portal, onChanged, notify }: TabProps) {
             {r.status === "declined" && r.declineReason && (
               <p className="break-words text-rose-700">Reason: {r.declineReason}</p>
             )}
-            {r.status === "pending_review" &&
-              (declining === r.id ? (
-                <ReasonForm
-                  label="Reason (the client sees this)"
-                  action="Decline request"
-                  busy={busy}
-                  onCancel={() => setDeclining(null)}
-                  onSubmit={(declineReason) =>
-                    answer(r.id, { status: "declined", declineReason }, "Request declined")
-                  }
-                />
-              ) : (
-                <div className="flex gap-2">
+            {declining === r.id ? (
+              <ReasonForm
+                label="Reason (the client sees this)"
+                action="Decline request"
+                required
+                busy={busy}
+                onCancel={() => setDeclining(null)}
+                onSubmit={(reason) => move(r.id, "declined", reason)}
+              />
+            ) : (
+              <div className="flex flex-wrap gap-2 empty:hidden">
+                {REQUEST_FLOW[r.status].map((to) => (
                   <button
+                    key={to}
                     type="button"
                     disabled={busy}
-                    onClick={() =>
-                      answer(r.id, { status: "accepted" }, "Accepted and added to your board")
+                    onClick={() => (to === "declined" ? setDeclining(r.id) : move(r.id, to))}
+                    className={
+                      to === "declined" || to === "pending_review" ? smallButton : primary
                     }
-                    className={primary}
                   >
-                    Accept
+                    {MOVE[to].label}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeclining(r.id)}
-                    className={smallButton}
-                  >
-                    Decline
-                  </button>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
           </Item>
         ))}
       </ul>

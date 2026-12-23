@@ -10,7 +10,13 @@ export interface PortalSummary extends Record<PortalPermission, boolean> {
   id: string;
   name: string;
   slug: string;
-  token: string;
+  clientName: string;
+  clientEmail: string;
+  collectionName: string;
+  /** False for portals made before access codes existed */
+  hasAccessCode: boolean;
+  /** Whether the server can send email */
+  emailEnabled: boolean;
   isActive: boolean;
   expiresAt: string | null;
   welcomeMessage: string;
@@ -20,6 +26,9 @@ export interface PortalSummary extends Record<PortalPermission, boolean> {
   pendingPayments: number;
   lastVisitAt: string | null;
   uploadsEnabled?: boolean;
+  stats?: { totalRequests: number; paid: number; outstanding: number; currency: string };
+  /** Only in the answer to creating a portal or regenerating its code */
+  accessCode?: string;
 }
 
 export interface TabProps {
@@ -77,47 +86,67 @@ export function useAction(notify: (message: string) => void) {
   return { busy, run };
 }
 
-export const portalLink = (p: { slug: string; token: string }) =>
-  `${window.location.origin}${portalPath(p.slug, p.token)}`;
+export const portalLink = (p: { slug: string }) =>
+  `${window.location.origin}${portalPath(p.slug)}`;
 
-export function CopyLinkButton({ portal }: { portal: { slug: string; token: string } }) {
+export function CopyButton({
+  text,
+  label,
+  className = smallButton,
+}: {
+  text: () => string;
+  label: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      className={smallButton}
+      className={className}
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(portalLink(portal));
+          await navigator.clipboard.writeText(text());
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         } catch {
-          window.prompt("Copy this link:", portalLink(portal));
+          window.prompt("Copy this:", text());
         }
       }}
     >
       {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+      <span aria-live="polite">{copied ? "Copied" : label}</span>
     </button>
   );
 }
 
-export function WhatsAppButton({ portal }: { portal: PortalSummary }) {
+/** Pills that narrow a list or switch between parts of a tab. */
+export function Pills<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { id: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
   return (
-    <button
-      type="button"
-      className={smallButton}
-      onClick={() => {
-        const text = `Here is your ${portal.name} project portal: ${portalLink(portal)}`;
-        window.open(
-          `https://wa.me/?text=${encodeURIComponent(text)}`,
-          "_blank",
-          "noopener,noreferrer"
-        );
-      }}
-    >
-      Share on WhatsApp
-    </button>
+    <div role="group" aria-label={label} className="flex gap-1.5 overflow-x-auto pb-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`min-h-10 shrink-0 rounded-full px-3.5 text-[13px] font-medium ${
+            value === o.id ? "bg-zinc-950 text-white" : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -157,6 +186,8 @@ export function Placeholder({ error, children }: { error?: string | null; childr
 const TONES = {
   green: "border-emerald-200 bg-emerald-50 text-emerald-700",
   amber: "border-amber-200 bg-amber-50 text-amber-700",
+  orange:
+    "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-300",
   red: "border-rose-200 bg-rose-50 text-rose-700",
   blue: "border-blue-200 bg-blue-50 text-blue-700",
   gray: "border-zinc-200 bg-zinc-50 text-zinc-600",
@@ -183,7 +214,7 @@ export function isExpired(portal: PortalSummary) {
 }
 
 export function PortalStateTag({ portal }: { portal: PortalSummary }) {
-  if (!portal.isActive) return <Tag>Inactive</Tag>;
+  if (!portal.isActive) return <Tag>Paused</Tag>;
   if (isExpired(portal)) return <Tag tone="red">Expired</Tag>;
   return <Tag tone="green">Active</Tag>;
 }
@@ -214,9 +245,8 @@ export function ReasonForm({
       className="space-y-2"
     >
       <Labelled label={label}>
-        <textarea
+        <input
           autoFocus
-          rows={2}
           maxLength={1000}
           value={reason}
           onChange={(e) => setReason(e.target.value)}

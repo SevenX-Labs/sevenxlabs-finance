@@ -43,6 +43,10 @@ export const POST = adminRoute(async (portal, request) => {
   if (body.taskId && !task) return fail(400, "Task not found.");
   const title = cleanText(body.title, LIMITS.title) || task?.title.slice(0, LIMITS.title);
   if (!title) return fail(400, "Please choose a task or enter a title.");
+  const linkUrl = cleanText(body.linkUrl, 500);
+  if (linkUrl && !(URL.canParse(linkUrl) && /^https?:$/.test(new URL(linkUrl).protocol))) {
+    return fail(400, "The link must start with https://");
+  }
   const file = body.attachment
     ? await acceptUpload(portal, "deliverables", body.attachment)
     : null;
@@ -55,6 +59,9 @@ export const POST = adminRoute(async (portal, request) => {
       status: body.status === "in_progress" ? "in_progress" : "completed",
       filePath: file?.path,
       fileName: file?.name,
+      fileSize: file?.size,
+      linkUrl,
+      note: cleanText(body.note, LIMITS.note),
     },
   });
   return reply({ id }, 201);
@@ -76,7 +83,11 @@ export const PATCH = adminRoute(async (portal, request) => {
         where: { id: item.taskId },
         data: { status: "in_progress" },
       });
-      await syncRequestWithTask(item.taskId, "in_progress");
+      await syncRequestWithTask(
+        item.taskId,
+        "in_progress",
+        new URL(request.url).origin
+      );
     }
     return reply({ ok: true });
   }
@@ -90,7 +101,7 @@ export const PATCH = adminRoute(async (portal, request) => {
     data: {
       status: "completed",
       clientStatus: "pending",
-      ...(file && { filePath: file.path, fileName: file.name }),
+      ...(file && { filePath: file.path, fileName: file.name, fileSize: file.size }),
     },
   });
   if (file) await removeFiles([item.filePath]);

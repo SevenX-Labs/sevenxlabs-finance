@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { logAudit } from "@/lib/audit";
 import { authorize } from "@/lib/auth/guard";
-import { cleanText, LIMITS, slugError } from "@/lib/portal";
-import { createToken, fail, readBody, reply } from "@/lib/portal-auth";
+import { cleanText, isEmail, LIMITS, slugError } from "@/lib/portal";
+import { fail, newAccess, readBody, reply } from "@/lib/portal-auth";
 import { isUniqueViolation, PORTAL_SUMMARY, toSummary } from "@/lib/portal-admin";
 import { prisma } from "@/lib/prisma";
 
@@ -42,18 +42,24 @@ export async function POST(request: Request) {
     if (!collection) return fail(400, "Please choose a collection.");
     if (collection.portal) return fail(409, "This collection already has a portal.");
 
+    const clientEmail = cleanText(body.clientEmail, 200);
+    if (clientEmail && !isEmail(clientEmail)) return fail(400, "That email is not valid.");
+
+    const access = await newAccess();
     const created = await prisma.portal.create({
       data: {
         collectionId,
         userId: auth.userId,
-        token: createToken(),
+        ...access.data,
         slug,
-        welcomeMessage: cleanText(body.welcomeMessage, LIMITS.welcome) || undefined,
+        clientName: cleanText(body.clientName, LIMITS.name),
+        clientEmail,
       },
       include: PORTAL_SUMMARY,
     });
     await logAudit(auth.userId, "portal.created", { slug });
-    return reply(toSummary(created), 201);
+    // The only time the code itself leaves the server
+    return reply({ ...toSummary(created), accessCode: access.code }, 201);
   } catch (error) {
     if (isUniqueViolation(error)) return fail(409, "That slug is already in use.");
     console.error("POST /api/portal/admin failed:", error);

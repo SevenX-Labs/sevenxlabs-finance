@@ -14,8 +14,35 @@ export const REQUEST_TYPES = {
 export type RequestType = keyof typeof REQUEST_TYPES;
 export const REQUEST_TYPE_IDS = Object.keys(REQUEST_TYPES) as RequestType[];
 export const requestType = (type: string) => REQUEST_TYPES[pick(REQUEST_TYPE_IDS, type) ?? "other"];
-export const MILESTONE_STATUSES = ["done", "in_progress", "upcoming"] as const;
-export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
+/** Where the admin can move a request from each status. */
+export const REQUEST_FLOW: Record<RequestStatus, readonly RequestStatus[]> = {
+  pending_review: ["accepted", "declined"],
+  accepted: ["in_progress", "declined"],
+  in_progress: ["done"],
+  done: [],
+  declined: ["pending_review"],
+};
+export const REQUEST_STATUSES = {
+  pending_review: "Pending",
+  accepted: "Accepted",
+  in_progress: "In progress",
+  done: "Done",
+  declined: "Declined",
+} as const;
+export type RequestStatus = keyof typeof REQUEST_STATUSES;
+export const REQUEST_STATUS_IDS = Object.keys(REQUEST_STATUSES) as RequestStatus[];
+
+/** What a shared file is for. */
+export const FILE_PURPOSES = {
+  brief: "Brief",
+  contract: "Contract",
+  assets: "Assets",
+  report: "Report",
+  invoice: "Invoice",
+  other: "Other",
+} as const;
+export type FilePurpose = keyof typeof FILE_PURPOSES;
+export const FILE_PURPOSE_IDS = Object.keys(FILE_PURPOSES) as FilePurpose[];
 export const PAYMENT_METHODS = ["upi", "bank_transfer", "other"] as const;
 export type PortalPaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const FEEDBACK_TYPES = ["approved", "changes_requested"] as const;
@@ -24,9 +51,10 @@ export const FEEDBACK_TYPES = ["approved", "changes_requested"] as const;
 export const PORTAL_PERMISSIONS = {
   showPayments: "Show payments",
   showPayButton: "Show pay button",
+  showUpi: "Offer UPI (QR and app)",
+  showBank: "Offer bank transfer",
   showDeliverables: "Show deliverables",
   showFiles: "Show files and downloads",
-  showMilestones: "Show milestones",
   showTasks: "Show your board's task titles and status",
   allowTaskRequests: "Allow task requests",
   allowFeedback: "Allow feedback",
@@ -35,11 +63,14 @@ export const PORTAL_PERMISSIONS = {
 export type PortalPermission = keyof typeof PORTAL_PERMISSIONS;
 
 export const LIMITS = {
+  name: 100,
   title: 200,
   description: 4000,
   message: 4000,
   reason: 1000,
-  note: 200,
+  note: 500,
+  items: 100,
+  item: 300,
   welcome: 300,
 } as const;
 
@@ -71,7 +102,6 @@ export interface PortalData {
   name: string;
   welcomeMessage: string;
   projectStatus: ProjectStatus;
-  progress: { done: number; total: number } | null;
   permissions: Record<PortalPermission, boolean>;
   uploadsEnabled: boolean;
   payments: {
@@ -90,6 +120,7 @@ export interface PortalData {
         type: string;
         title: string;
         description: string;
+        items: string[];
         status: string;
         declineReason: string;
         createdAt: string;
@@ -102,13 +133,14 @@ export interface PortalData {
         status: string;
         clientStatus: string;
         fileName: string | null;
+        fileSize: number | null;
+        linkUrl: string;
+        note: string;
         createdAt: string;
       }[]
     | null;
   files: SharedFile[] | null;
-  milestones:
-    | { id: string; title: string; status: string; dueDate: string | null }[]
-    | null;
+  recent: { id: string; text: string; date: string }[];
   messages:
     | { id: string; sender: string; message: string; createdAt: string }[]
     | null;
@@ -120,6 +152,7 @@ export interface SharedFile {
   fileName: string;
   fileSize: number;
   note: string;
+  purpose: string;
   createdAt: string;
 }
 
@@ -167,6 +200,8 @@ export function cleanText(value: unknown, max: number): string {
     .slice(0, max);
 }
 
+export const isEmail = (v: string) => /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(v);
+
 export function pick<T extends string>(
   options: readonly T[],
   value: unknown
@@ -176,14 +211,16 @@ export function pick<T extends string>(
 
 // ─── Links and formatting ────────────────────────────────────────────────────
 
-/** The portal's pages, in menu order. They share one URL: &tab=payments */
+/** The portal's pages, in menu order. They share one URL: ?tab=payments */
 export const PORTAL_TABS = ["dashboard", "payments", "tasks", "files", "messages"] as const;
 export type PortalTab = (typeof PORTAL_TABS)[number];
 
-/** The key is what grants access. The slug is there to be readable. */
-export function portalPath(slug: string, token: string): string {
-  return `/portal/${slug}?key=${token}`;
-}
+/** The slug is only an address. The access code is what lets a client in. */
+export const portalPath = (slug: string) => `/portal/${slug}`;
+
+/** What the admin sends to the client. */
+export const accessMessage = (url: string, code: string) =>
+  `Your SevenX Portal\nURL: ${url}\nAccess Code: ${code}`;
 
 export function formatMoney(amount: number, currency = "INR"): string {
   try {
@@ -268,7 +305,7 @@ export const NOTIFY_ACTIONS: Partial<Record<PortalAction, string>> = {
   submitted_task_feature: "requests",
   submitted_task_change: "requests",
   uploaded_file: "files",
-  submitted_payment: "payments",
+  submitted_payment: "overview",
   sent_message: "messages",
   approved_deliverable: "deliverables",
   requested_changes: "deliverables",
