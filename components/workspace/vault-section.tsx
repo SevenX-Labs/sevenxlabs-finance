@@ -4,15 +4,18 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import {
   Check,
   Copy,
+  Edit3,
   ExternalLink,
   Eye,
   EyeOff,
   Lock,
+  Maximize2,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
+  X,
 } from "lucide-react";
 import type { WorkspaceCollection, WorkspaceSecret } from "@/types/workspace";
 import { Card } from "@/components/ui/card";
@@ -35,6 +38,17 @@ interface VaultSectionProps {
     url: string;
     notes: string;
   }) => Promise<boolean>;
+  onUpdateSecret: (
+    secretId: string,
+    collectionId: string,
+    patch: {
+      service: string;
+      username: string;
+      password?: string;
+      url: string;
+      notes: string;
+    }
+  ) => Promise<boolean>;
   onDeleteSecret: (collectionId: string, secretId: string) => Promise<void>;
   onShowToast: (message: string) => void;
 }
@@ -84,6 +98,7 @@ export function VaultSection({
   fixedCollectionId,
   fixedCollectionName,
   onAddSecret,
+  onUpdateSecret,
   onDeleteSecret,
   onShowToast,
 }: VaultSectionProps) {
@@ -102,7 +117,51 @@ export function VaultSection({
   const [revealedMap, setRevealedMap] = useState<Record<string, string>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [viewingItem, setViewingItem] = useState<VaultItem | null>(null);
+  const [editingItem, setEditingItem] = useState<VaultItem | null>(null);
+  const [editService, setEditService] = useState("");
+  const [editUsername, setEditUsername] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [editUrl, setEditUrl] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
   const hideTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const openEditModal = (item: VaultItem) => {
+    setEditingItem(item);
+    setEditService(item.service);
+    setEditUsername(item.username);
+    setEditPassword("");
+    setEditUrl(item.url);
+    setEditNotes(item.notes);
+  };
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingItem || !editService.trim()) return;
+    setEditSaving(true);
+    try {
+      const ok = await onUpdateSecret(editingItem.id, editingItem.collectionId, {
+        service: editService.trim(),
+        username: editUsername.trim(),
+        password: editPassword || undefined,
+        url: editUrl.trim(),
+        notes: editNotes.trim(),
+      });
+      if (ok) {
+        if (editPassword) {
+          setRevealedMap((prev) => {
+            const next = { ...prev };
+            delete next[editingItem.id];
+            return next;
+          });
+        }
+        setEditingItem(null);
+      }
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const activeColId =
     fixedCollectionId ?? (targetCol || collections[0]?.id || "");
@@ -377,10 +436,14 @@ export function VaultSection({
               className="flex flex-col justify-between rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 transition-all hover:border-zinc-300 hover:bg-white hover:shadow-xs"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div
+                  className="min-w-0 flex-1 cursor-pointer"
+                  onClick={() => setViewingItem(item)}
+                  title="Click for full view"
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                    <span className="truncate text-[14.5px] font-bold text-zinc-950">
+                    <span className="truncate text-[14.5px] font-bold text-zinc-950 hover:underline">
                       {item.service}
                     </span>
                     {!fixedCollectionId && item.collectionName && (
@@ -400,7 +463,8 @@ export function VaultSection({
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-1 inline-flex items-center gap-1 truncate font-mono text-[11.5px] text-blue-600 hover:underline"
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-1 inline-flex max-w-full items-center gap-1 truncate font-mono text-[11.5px] text-blue-600 hover:underline"
                     >
                       <ExternalLink className="h-3 w-3 shrink-0" />
                       <span className="truncate">{item.url}</span>
@@ -408,14 +472,35 @@ export function VaultSection({
                   ) : null}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onDeleteSecret(item.collectionId, item.id)}
-                  className="shrink-0 rounded-lg p-2 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
-                  aria-label="Delete vault entry"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewingItem(item)}
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                    aria-label="View vault entry"
+                    title="Full view"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                    aria-label="Edit vault entry"
+                    title="Edit"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteSecret(item.collectionId, item.id)}
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                    aria-label="Delete vault entry"
+                    title="Delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-3.5 space-y-2 border-t border-zinc-200/70 pt-3">
@@ -507,6 +592,324 @@ export function VaultSection({
           </p>
         )}
       </div>
+
+      {/* Full View Vault Modal */}
+      {viewingItem && (
+        <div
+          className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setViewingItem(null)}
+        >
+          <div
+            className="animate-scale-in w-full max-w-lg rounded-t-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-100 pb-3.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Lock className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <h2 className="break-words text-[18px] font-bold text-zinc-950">
+                    {viewingItem.service}
+                  </h2>
+                  {viewingItem.collectionName && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-600">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{
+                          backgroundColor:
+                            viewingItem.collectionColor ?? "#09090B",
+                        }}
+                      />
+                      {viewingItem.collectionName}
+                    </span>
+                  )}
+                </div>
+                {viewingItem.createdAt ? (
+                  <p className="mt-1 font-mono text-[11px] text-zinc-400">
+                    Saved{" "}
+                    {new Date(viewingItem.createdAt).toLocaleDateString(
+                      "en-IN",
+                      { day: "2-digit", month: "short", year: "numeric" }
+                    )}
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingItem(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {viewingItem.url ? (
+                <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                  <div className="font-mono text-[10px] font-semibold text-zinc-400 uppercase">
+                    Login URL
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <a
+                      href={viewingItem.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-w-0 items-center gap-1.5 break-all font-mono text-[12.5px] text-blue-600 hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      <span>{viewingItem.url}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          `view-url-${viewingItem.id}`,
+                          viewingItem.url,
+                          "URL"
+                        )
+                      }
+                      className="shrink-0 rounded-lg p-2 text-zinc-500 hover:bg-white hover:text-zinc-950"
+                      title="Copy URL"
+                    >
+                      {copiedKey === `view-url-${viewingItem.id}` ? (
+                        <Check className="h-4 w-4 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                <div className="font-mono text-[10px] font-semibold text-zinc-400 uppercase">
+                  Username / Email / Phone
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <span className="break-all font-mono text-[13px] text-zinc-900">
+                    {viewingItem.username || "—"}
+                  </span>
+                  {viewingItem.username ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          `view-user-${viewingItem.id}`,
+                          viewingItem.username,
+                          "username"
+                        )
+                      }
+                      className="shrink-0 rounded-lg p-2 text-zinc-500 hover:bg-white hover:text-zinc-950"
+                      title="Copy username"
+                    >
+                      {copiedKey === `view-user-${viewingItem.id}` ? (
+                        <Check className="h-4 w-4 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                <div className="font-mono text-[10px] font-semibold text-zinc-400 uppercase">
+                  Password{" "}
+                  {revealedMap[viewingItem.id] ? "· auto-hides in 10s" : ""}
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <span className="break-all font-mono text-[13.5px] font-semibold text-zinc-950">
+                    {loadingId === viewingItem.id
+                      ? "Decrypting..."
+                      : revealedMap[viewingItem.id] ?? "••••••••••••"}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleReveal(viewingItem.id)}
+                      className="rounded-lg p-2 text-zinc-500 hover:bg-white hover:text-zinc-950"
+                      title={
+                        revealedMap[viewingItem.id]
+                          ? "Hide password"
+                          : "Reveal password"
+                      }
+                    >
+                      {revealedMap[viewingItem.id] ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPassword(viewingItem.id)}
+                      className="rounded-lg p-2 text-zinc-500 hover:bg-white hover:text-zinc-950"
+                      title="Copy password"
+                    >
+                      {copiedKey === `pw-${viewingItem.id}` ? (
+                        <Check className="h-4 w-4 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {viewingItem.notes ? (
+                <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                  <div className="font-mono text-[10px] font-semibold text-zinc-400 uppercase">
+                    Notes
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-zinc-800">
+                    {viewingItem.notes}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = viewingItem;
+                  setViewingItem(null);
+                  await onDeleteSecret(target.collectionId, target.id);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewingItem(null)}
+                  className="min-h-[40px] rounded-full border border-zinc-200 px-4 py-2 text-[13px] font-medium text-zinc-600 hover:bg-zinc-50"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingItem;
+                    setViewingItem(null);
+                    openEditModal(target);
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Edit
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Vault Entry Modal */}
+      {editingItem && (
+        <div
+          className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setEditingItem(null)}
+        >
+          <div
+            className="animate-scale-in w-full max-w-md rounded-t-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h2 className="text-[17px] font-bold text-zinc-950">
+                Edit Vault Entry
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingItem(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEdit} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  Service Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editService}
+                  onChange={(e) => setEditService(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-[13.5px] focus:border-zinc-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  Username / Email / Phone
+                </label>
+                <input
+                  type="text"
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-[13.5px] focus:border-zinc-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  New Password{" "}
+                  <span className="font-normal text-zinc-400">
+                    (leave blank to keep current)
+                  </span>
+                </label>
+                <input
+                  type="password"
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 font-mono text-[13.5px] focus:border-zinc-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  Login URL
+                </label>
+                <input
+                  type="text"
+                  value={editUrl}
+                  onChange={(e) => setEditUrl(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-[13.5px] focus:border-zinc-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  Notes
+                </label>
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-[13.5px] focus:border-zinc-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(null)}
+                  className="rounded-full border border-zinc-200 px-4 py-2 text-[13px] font-medium text-zinc-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {editSaving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

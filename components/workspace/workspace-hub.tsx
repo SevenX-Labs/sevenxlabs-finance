@@ -4,11 +4,15 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   Calendar,
+  Check,
   CheckCircle2,
   CheckSquare,
   Circle,
   Clock,
+  Copy,
+  Edit3,
   ExternalLink,
+  Eye,
   FolderKanban,
   LayoutGrid,
   Link2,
@@ -26,6 +30,7 @@ import type {
   TaskPriority,
   TaskStatus,
   WorkspaceCollection,
+  WorkspaceLink,
   WorkspaceSecret,
   WorkspaceSectionId,
   WorkspaceTask,
@@ -141,6 +146,21 @@ export function WorkspaceHub({
   const [linkLabel, setLinkLabel] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkTargetCol, setLinkTargetCol] = useState("");
+
+  // Full view + Edit modals state for Tasks & Links
+  const [activeTask, setActiveTask] = useState<{
+    task: WorkspaceTask;
+    mode: "view" | "edit";
+    collectionName?: string;
+    collectionColor?: string;
+    collectionKind?: CollectionKind;
+  } | null>(null);
+  const [activeLink, setActiveLink] = useState<{
+    link: WorkspaceLink;
+    mode: "view" | "edit";
+    collectionName?: string;
+    collectionColor?: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -478,6 +498,106 @@ export function WorkspaceHub({
     onShowToast("Removed from vault");
   };
 
+  const handleUpdateSecret = async (
+    secretId: string,
+    collectionId: string,
+    patch: {
+      service: string;
+      username: string;
+      password?: string;
+      url: string;
+      notes: string;
+    }
+  ): Promise<boolean> => {
+    const res = await fetch(`/api/workspace/vault/${secretId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      onShowToast("Failed to update vault entry");
+      return false;
+    }
+    const updated = (await res.json()) as WorkspaceSecret;
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === collectionId
+          ? {
+              ...c,
+              secrets: (c.secrets ?? []).map((s) =>
+                s.id === secretId ? updated : s
+              ),
+            }
+          : c
+      )
+    );
+    onShowToast(`Updated "${updated.service}"`);
+    return true;
+  };
+
+  const handleUpdateTask = async (
+    taskId: string,
+    collectionId: string,
+    patch: {
+      title: string;
+      status: TaskStatus;
+      priority: TaskPriority;
+      dueDate: string | null;
+    }
+  ): Promise<boolean> => {
+    const res = await fetch(`/api/workspace/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      onShowToast("Failed to update task");
+      return false;
+    }
+    const updated = (await res.json()) as WorkspaceTask;
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === collectionId
+          ? {
+              ...c,
+              tasks: c.tasks.map((t) => (t.id === taskId ? updated : t)),
+            }
+          : c
+      )
+    );
+    onShowToast("Task updated");
+    return true;
+  };
+
+  const handleUpdateLink = async (
+    linkId: string,
+    collectionId: string,
+    patch: { label: string; url: string }
+  ): Promise<boolean> => {
+    const res = await fetch(`/api/workspace/links/${linkId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      onShowToast("Failed to update link");
+      return false;
+    }
+    const updated = (await res.json()) as WorkspaceLink;
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === collectionId
+          ? {
+              ...c,
+              links: c.links.map((l) => (l.id === linkId ? updated : l)),
+            }
+          : c
+      )
+    );
+    onShowToast("Link updated");
+    return true;
+  };
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -637,9 +757,22 @@ export function WorkspaceHub({
                           <Circle className="h-5 w-5" />
                         )}
                       </button>
-                      <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveTask({
+                            task,
+                            mode: "view",
+                            collectionName: col.name,
+                            collectionColor: col.color,
+                            collectionKind: col.kind,
+                          })
+                        }
+                        className="min-w-0 text-left"
+                        title="Click to view full task"
+                      >
                         <div
-                          className={`truncate text-[14px] font-medium ${
+                          className={`truncate text-[14px] font-medium hover:underline ${
                             task.status === "done"
                               ? "text-zinc-400 line-through"
                               : "text-zinc-900"
@@ -653,7 +786,7 @@ export function WorkspaceHub({
                             Due {formatShortDate(task.dueDate)}
                           </div>
                         ) : null}
-                      </div>
+                      </button>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -680,6 +813,40 @@ export function WorkspaceHub({
                           Bill
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveTask({
+                            task,
+                            mode: "view",
+                            collectionName: col.name,
+                            collectionColor: col.color,
+                            collectionKind: col.kind,
+                          })
+                        }
+                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                        aria-label="View task"
+                        title="Full view"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveTask({
+                            task,
+                            mode: "edit",
+                            collectionName: col.name,
+                            collectionColor: col.color,
+                            collectionKind: col.kind,
+                          })
+                        }
+                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                        aria-label="Edit task"
+                        title="Edit task"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteTask(col.id, task.id)}
@@ -780,14 +947,48 @@ export function WorkspaceHub({
                       </div>
                     </div>
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteLink(col.id, link.id)}
-                    className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
-                    aria-label="Delete link"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveLink({
+                          link,
+                          mode: "view",
+                          collectionName: col.name,
+                          collectionColor: col.color,
+                        })
+                      }
+                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                      aria-label="View link"
+                      title="Full view"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveLink({
+                          link,
+                          mode: "edit",
+                          collectionName: col.name,
+                          collectionColor: col.color,
+                        })
+                      }
+                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                      aria-label="Edit link"
+                      title="Edit link"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteLink(col.id, link.id)}
+                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                      aria-label="Delete link"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))}
               {col.links.length === 0 && (
@@ -804,8 +1005,62 @@ export function WorkspaceHub({
             fixedCollectionId={col.id}
             fixedCollectionName={col.name}
             onAddSecret={handleAddSecret}
+            onUpdateSecret={handleUpdateSecret}
             onDeleteSecret={handleDeleteSecret}
             onShowToast={onShowToast}
+          />
+        )}
+        {activeTask && (
+          <TaskDetailModal
+            task={activeTask.task}
+            initialMode={activeTask.mode}
+            collectionName={activeTask.collectionName}
+            collectionColor={activeTask.collectionColor}
+            collectionKind={activeTask.collectionKind}
+            onBillTask={onBillTask}
+            onClose={() => setActiveTask(null)}
+            onSave={async (patch) => {
+              const ok = await handleUpdateTask(
+                activeTask.task.id,
+                activeTask.task.collectionId,
+                patch
+              );
+              if (ok) setActiveTask(null);
+            }}
+            onDelete={async () => {
+              await handleDeleteTask(
+                activeTask.task.collectionId,
+                activeTask.task.id
+              );
+              setActiveTask(null);
+              onShowToast("Task deleted");
+            }}
+          />
+        )}
+        {activeLink && (
+          <LinkDetailModal
+            link={activeLink.link}
+            initialMode={activeLink.mode}
+            collectionName={activeLink.collectionName}
+            collectionColor={activeLink.collectionColor}
+            onShowToast={onShowToast}
+            onClose={() => setActiveLink(null)}
+            onSave={async (patch) => {
+              const ok = await handleUpdateLink(
+                activeLink.link.id,
+                activeLink.link.collectionId,
+                patch
+              );
+              if (ok) setActiveLink(null);
+            }}
+            onDelete={async () => {
+              await handleDeleteLink(
+                activeLink.link.collectionId,
+                activeLink.link.id
+              );
+              setActiveLink(null);
+              onShowToast("Link deleted");
+            }}
           />
         )}
       </div>
@@ -1074,24 +1329,71 @@ export function WorkspaceHub({
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span
-                                className={`text-[13.5px] font-semibold ${
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveTask({
+                                    task,
+                                    mode: "view",
+                                    collectionName: task.collectionName,
+                                    collectionColor: task.collectionColor,
+                                    collectionKind: task.collectionKind,
+                                  })
+                                }
+                                className={`min-w-0 text-left text-[13.5px] font-semibold hover:underline ${
                                   task.status === "done"
                                     ? "text-zinc-400 line-through"
                                     : "text-zinc-900"
                                 }`}
                               >
                                 {task.title}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleDeleteTask(task.collectionId, task.id)
-                                }
-                                className="shrink-0 rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
                               </button>
+                              <div className="flex shrink-0 items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveTask({
+                                      task,
+                                      mode: "view",
+                                      collectionName: task.collectionName,
+                                      collectionColor: task.collectionColor,
+                                      collectionKind: task.collectionKind,
+                                    })
+                                  }
+                                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                                  aria-label="View task"
+                                  title="Full view"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveTask({
+                                      task,
+                                      mode: "edit",
+                                      collectionName: task.collectionName,
+                                      collectionColor: task.collectionColor,
+                                      collectionKind: task.collectionKind,
+                                    })
+                                  }
+                                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                                  aria-label="Edit task"
+                                  title="Edit task"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleDeleteTask(task.collectionId, task.id)
+                                  }
+                                  className="rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                                  aria-label="Delete task"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
                             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                               <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600">
@@ -1187,9 +1489,22 @@ export function WorkspaceHub({
                             <Circle className="h-5 w-5 text-zinc-400" />
                           )}
                         </button>
-                        <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveTask({
+                              task,
+                              mode: "view",
+                              collectionName: task.collectionName,
+                              collectionColor: task.collectionColor,
+                              collectionKind: task.collectionKind,
+                            })
+                          }
+                          className="min-w-0 text-left"
+                          title="Click to view full task"
+                        >
                           <div
-                            className={`truncate text-[14px] font-medium ${
+                            className={`truncate text-[14px] font-medium hover:underline ${
                               task.status === "done"
                                 ? "text-zinc-400 line-through"
                                 : "text-zinc-900"
@@ -1218,7 +1533,7 @@ export function WorkspaceHub({
                               </span>
                             ) : null}
                           </div>
-                        </div>
+                        </button>
                       </div>
                       <div className="flex items-center gap-2">
                         <span
@@ -1236,9 +1551,44 @@ export function WorkspaceHub({
                         <button
                           type="button"
                           onClick={() =>
+                            setActiveTask({
+                              task,
+                              mode: "view",
+                              collectionName: task.collectionName,
+                              collectionColor: task.collectionColor,
+                              collectionKind: task.collectionKind,
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                          aria-label="View task"
+                          title="Full view"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveTask({
+                              task,
+                              mode: "edit",
+                              collectionName: task.collectionName,
+                              collectionColor: task.collectionColor,
+                              collectionKind: task.collectionKind,
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                          aria-label="Edit task"
+                          title="Edit task"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
                             handleDeleteTask(task.collectionId, task.id)
                           }
                           className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                          aria-label="Delete task"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1255,6 +1605,34 @@ export function WorkspaceHub({
             </>
           )}
         </Card>
+
+        {activeTask && (
+          <TaskDetailModal
+            task={activeTask.task}
+            initialMode={activeTask.mode}
+            collectionName={activeTask.collectionName}
+            collectionColor={activeTask.collectionColor}
+            collectionKind={activeTask.collectionKind}
+            onBillTask={onBillTask}
+            onClose={() => setActiveTask(null)}
+            onSave={async (patch) => {
+              const ok = await handleUpdateTask(
+                activeTask.task.id,
+                activeTask.task.collectionId,
+                patch
+              );
+              if (ok) setActiveTask(null);
+            }}
+            onDelete={async () => {
+              await handleDeleteTask(
+                activeTask.task.collectionId,
+                activeTask.task.id
+              );
+              setActiveTask(null);
+              onShowToast("Task deleted");
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -1336,6 +1714,7 @@ export function WorkspaceHub({
           items={allSecrets}
           collections={collections}
           onAddSecret={handleAddSecret}
+          onUpdateSecret={handleUpdateSecret}
           onDeleteSecret={handleDeleteSecret}
           onShowToast={onShowToast}
         />
@@ -1434,13 +1813,48 @@ export function WorkspaceHub({
                     </div>
                   </div>
                 </a>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteLink(link.collectionId, link.id)}
-                  className="rounded-lg p-2 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveLink({
+                        link,
+                        mode: "view",
+                        collectionName: link.collectionName,
+                        collectionColor: link.collectionColor,
+                      })
+                    }
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                    aria-label="View link"
+                    title="Full view"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveLink({
+                        link,
+                        mode: "edit",
+                        collectionName: link.collectionName,
+                        collectionColor: link.collectionColor,
+                      })
+                    }
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                    aria-label="Edit link"
+                    title="Edit link"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLink(link.collectionId, link.id)}
+                    className="rounded-lg p-2 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                    aria-label="Delete link"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -1451,6 +1865,580 @@ export function WorkspaceHub({
           )}
         </div>
       </Card>
+
+      {activeLink && (
+        <LinkDetailModal
+          link={activeLink.link}
+          initialMode={activeLink.mode}
+          collectionName={activeLink.collectionName}
+          collectionColor={activeLink.collectionColor}
+          onShowToast={onShowToast}
+          onClose={() => setActiveLink(null)}
+          onSave={async (patch) => {
+            const ok = await handleUpdateLink(
+              activeLink.link.id,
+              activeLink.link.collectionId,
+              patch
+            );
+            if (ok) setActiveLink(null);
+          }}
+          onDelete={async () => {
+            await handleDeleteLink(
+              activeLink.link.collectionId,
+              activeLink.link.id
+            );
+            setActiveLink(null);
+            onShowToast("Link deleted");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function TaskDetailModal({
+  task,
+  initialMode,
+  collectionName,
+  collectionColor,
+  collectionKind,
+  onBillTask,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  task: WorkspaceTask;
+  initialMode: "view" | "edit";
+  collectionName?: string;
+  collectionColor?: string;
+  collectionKind?: CollectionKind;
+  onBillTask?: (client: string, description: string) => void;
+  onClose: () => void;
+  onSave: (patch: {
+    title: string;
+    status: TaskStatus;
+    priority: TaskPriority;
+    dueDate: string | null;
+  }) => Promise<void>;
+  onDelete: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"view" | "edit">(initialMode);
+  const [title, setTitle] = useState(task.title);
+  const [status, setStatus] = useState<TaskStatus>(task.status);
+  const [priority, setPriority] = useState<TaskPriority>(task.priority);
+  const [dueDate, setDueDate] = useState(
+    task.dueDate ? task.dueDate.slice(0, 10) : ""
+  );
+  const [saving, setSaving] = useState(false);
+
+  const overdue = isTaskOverdue(task);
+  const statusMeta = STATUS_META[task.status];
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        status,
+        priority,
+        dueDate: dueDate || null,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="animate-scale-in w-full max-w-lg rounded-t-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-zinc-100 pb-3.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[17px] font-bold text-zinc-950">
+                {mode === "view" ? "Task Details" : "Edit Task"}
+              </h2>
+              {collectionName && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-600">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: collectionColor ?? "#09090B" }}
+                  />
+                  {collectionName}
+                </span>
+              )}
+            </div>
+            {task.createdAt ? (
+              <p className="mt-1 font-mono text-[11px] text-zinc-400">
+                Created {formatShortDate(task.createdAt)}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="inline-flex rounded-full border border-zinc-200 bg-zinc-100/80 p-0.5">
+              <button
+                type="button"
+                onClick={() => setMode("view")}
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold ${
+                  mode === "view"
+                    ? "bg-zinc-950 text-white"
+                    : "text-zinc-600 hover:text-zinc-950"
+                }`}
+              >
+                View
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("edit")}
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold ${
+                  mode === "edit"
+                    ? "bg-zinc-950 text-white"
+                    : "text-zinc-600 hover:text-zinc-950"
+                }`}
+              >
+                Edit
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {mode === "view" ? (
+          <div className="mt-4 space-y-4">
+            <p
+              className={`whitespace-pre-wrap break-words text-[16px] leading-relaxed font-semibold ${
+                task.status === "done"
+                  ? "text-zinc-400 line-through"
+                  : "text-zinc-950"
+              }`}
+            >
+              {task.title}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${statusMeta.badge}`}
+              >
+                {statusMeta.label}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1 text-[12px] font-semibold capitalize ${PRIORITY_STYLES[task.priority]}`}
+              >
+                {task.priority} Priority
+              </span>
+              {task.dueDate ? (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-[11.5px] font-semibold ${
+                    overdue
+                      ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
+                      : "bg-zinc-100 text-zinc-600"
+                  }`}
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  {overdue ? "Overdue · " : "Due "}
+                  {formatShortDate(task.dueDate)}
+                </span>
+              ) : (
+                <span className="rounded-full bg-zinc-100 px-3 py-1 text-[11.5px] text-zinc-500">
+                  No due date
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {collectionKind === "client" && collectionName && onBillTask && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onBillTask(collectionName, task.title);
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 py-2 text-[12.5px] font-semibold text-zinc-700 hover:bg-emerald-50 hover:text-emerald-700"
+                  >
+                    <ReceiptText className="h-3.5 w-3.5" />
+                    Bill Task
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMode("edit")}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Edit Task
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+            <div>
+              <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                Task Title
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[14px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  Status
+                </label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+                >
+                  <option value="todo">To Do</option>
+                  <option value="in_progress">Doing</option>
+                  <option value="done">Done</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  Priority
+                </label>
+                <select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                  Due Date
+                </label>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[40px] rounded-full border border-zinc-200 px-4 py-2 text-[13px] font-medium text-zinc-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="min-h-[40px] rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LinkDetailModal({
+  link,
+  initialMode,
+  collectionName,
+  collectionColor,
+  onShowToast,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  link: WorkspaceLink;
+  initialMode: "view" | "edit";
+  collectionName?: string;
+  collectionColor?: string;
+  onShowToast: (message: string) => void;
+  onClose: () => void;
+  onSave: (patch: { label: string; url: string }) => Promise<void>;
+  onDelete: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"view" | "edit">(initialMode);
+  const [label, setLabel] = useState(link.label);
+  const [url, setUrl] = useState(link.url);
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const favicon = getFaviconUrl(link.url);
+
+  const handleCopyUrl = () => {
+    navigator.clipboard?.writeText(link.url).catch(() => {});
+    setCopied(true);
+    onShowToast("Copied link URL");
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!label.trim() || !url.trim()) return;
+    setSaving(true);
+    try {
+      await onSave({ label: label.trim(), url: url.trim() });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="animate-scale-in w-full max-w-lg rounded-t-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-zinc-100 pb-3.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {favicon ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={favicon}
+                alt=""
+                width={22}
+                height={22}
+                className="h-5.5 w-5.5 shrink-0 rounded-sm object-contain"
+              />
+            ) : (
+              <Link2 className="h-4 w-4 shrink-0 text-zinc-500" />
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[17px] font-bold text-zinc-950">
+                  {mode === "view" ? "Link Details" : "Edit Link"}
+                </h2>
+                {collectionName && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-600">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: collectionColor ?? "#09090B" }}
+                    />
+                    {collectionName}
+                  </span>
+                )}
+              </div>
+              {link.createdAt ? (
+                <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
+                  Saved {formatShortDate(link.createdAt)}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <div className="inline-flex rounded-full border border-zinc-200 bg-zinc-100/80 p-0.5">
+              <button
+                type="button"
+                onClick={() => setMode("view")}
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold ${
+                  mode === "view"
+                    ? "bg-zinc-950 text-white"
+                    : "text-zinc-600 hover:text-zinc-950"
+                }`}
+              >
+                View
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("edit")}
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold ${
+                  mode === "edit"
+                    ? "bg-zinc-950 text-white"
+                    : "text-zinc-600 hover:text-zinc-950"
+                }`}
+              >
+                Edit
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {mode === "view" ? (
+          <div className="mt-4 space-y-3.5">
+            <div>
+              <div className="font-mono text-[10px] font-semibold text-zinc-400 uppercase">
+                Label
+              </div>
+              <p className="mt-1 break-words text-[16px] font-bold text-zinc-950">
+                {link.label}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+              <div className="font-mono text-[10px] font-semibold text-zinc-400 uppercase">
+                URL
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-w-0 items-center gap-1.5 break-all font-mono text-[12.5px] text-blue-600 hover:underline"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  <span>{link.url}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyUrl}
+                  className="shrink-0 rounded-lg p-2 text-zinc-500 hover:bg-white hover:text-zinc-950"
+                  title="Copy URL"
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 py-2 text-[13px] font-semibold text-zinc-800 hover:bg-zinc-50"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setMode("edit")}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Edit Link
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+            <div>
+              <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                Label
+              </label>
+              <input
+                type="text"
+                required
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-[13.5px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
+                URL
+              </label>
+              <input
+                type="text"
+                required
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://..."
+                className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 font-mono text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-[12.5px] font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[40px] rounded-full border border-zinc-200 px-4 py-2 text-[13px] font-medium text-zinc-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="min-h-[40px] rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
