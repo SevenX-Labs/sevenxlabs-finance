@@ -668,6 +668,7 @@ export function WorkspaceHub({
     paymentMethod: string;
     referenceNumber: string;
     notes: string;
+    syncToInvoice?: boolean;
   }): Promise<boolean> => {
     const res = await fetch("/api/workspace/retainers", {
       method: "POST",

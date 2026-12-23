@@ -66,6 +66,28 @@ export async function PATCH(
       data,
     });
 
+    // Two-way sync: mirror status/paidDate/amount updates into linked RetainerPayment rows
+    const todayStart = new Date();
+    todayStart.setUTCHours(0, 0, 0, 0);
+    const refDue = updated.dueAt ?? updated.issuedAt;
+    await prisma.retainerPayment.updateMany({
+      where: {
+        referenceNumber: { equals: updated.invoiceNumber, mode: "insensitive" },
+      },
+      data: {
+        amount: updated.amount,
+        dueDate: refDue,
+        paidDate: updated.paidAt,
+        status:
+          updated.status === "Paid"
+            ? "paid"
+            : refDue.getTime() < todayStart.getTime()
+              ? "overdue"
+              : "pending",
+        notes: updated.description,
+      },
+    });
+
     const referenceDate = updated.dueAt ?? updated.issuedAt;
     const daysOutstanding =
       updated.status === "Unpaid"

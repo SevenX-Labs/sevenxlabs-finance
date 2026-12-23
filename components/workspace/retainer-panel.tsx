@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
   FileDown,
@@ -258,6 +258,7 @@ interface RetainerDetailTabProps {
     paymentMethod: string;
     referenceNumber: string;
     notes: string;
+    syncToInvoice?: boolean;
   }) => Promise<boolean>;
   onUpdatePayment: (
     paymentId: string,
@@ -645,6 +646,17 @@ function RetainerSettingsModal({
   );
 }
 
+interface InvoiceOption {
+  id: string;
+  invoiceNumber: string;
+  description: string;
+  amount: number;
+  status: "Paid" | "Unpaid";
+  issuedAt: string;
+  dueAt: string | null;
+  paidAt: string | null;
+}
+
 function RecordPaymentModal({
   collection,
   existingPayment,
@@ -662,6 +674,7 @@ function RecordPaymentModal({
     paymentMethod: string;
     referenceNumber: string;
     notes: string;
+    syncToInvoice?: boolean;
   }) => Promise<void>;
 }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -684,7 +697,48 @@ function RecordPaymentModal({
     existingPayment?.referenceNumber || ""
   );
   const [notes, setNotes] = useState(existingPayment?.notes || "");
+  const [syncToInvoice, setSyncToInvoice] = useState(true);
+  const [selectedInvoiceNum, setSelectedInvoiceNum] = useState("");
+  const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (existingPayment) return;
+    let active = true;
+    fetch(`/api/invoices?client=${encodeURIComponent(collection.name)}`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<InvoiceOption[]>) : []))
+      .then((data) => {
+        if (active && Array.isArray(data)) setInvoices(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [collection.name, existingPayment]);
+
+  const handleSelectInvoice = (invNum: string) => {
+    setSelectedInvoiceNum(invNum);
+    if (!invNum) {
+      setReference("");
+      setAmount(String(collection.retainerAmount || ""));
+      setDueDate(today);
+      setPaidDate(today);
+      setStatus("paid");
+      setNotes("");
+      return;
+    }
+    const inv = invoices.find((i) => i.invoiceNumber === invNum);
+    if (!inv) return;
+    setReference(inv.invoiceNumber);
+    setAmount(String(inv.amount));
+    setDueDate((inv.dueAt ?? inv.issuedAt).slice(0, 10));
+    setPaidDate(inv.paidAt ? inv.paidAt.slice(0, 10) : today);
+    setStatus(inv.status === "Paid" ? "paid" : "paid");
+    setNotes(inv.description);
+    setSyncToInvoice(true);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -700,6 +754,7 @@ function RecordPaymentModal({
         paymentMethod: method,
         referenceNumber: reference.trim(),
         notes: notes.trim(),
+        syncToInvoice,
       });
     } finally {
       setSaving(false);
@@ -730,6 +785,29 @@ function RecordPaymentModal({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+          {!existingPayment && invoices.length > 0 && (
+            <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3">
+              <label className="mb-1 block text-[11.5px] font-semibold text-indigo-900">
+                Link Existing Invoice (auto-fills below)
+              </label>
+              <select
+                value={selectedInvoiceNum}
+                onChange={(e) => handleSelectInvoice(e.target.value)}
+                className="min-h-[40px] w-full rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-zinc-900 focus:border-indigo-400 focus:outline-none"
+              >
+                <option value="">
+                  + Create new invoice in Finance automatically
+                </option>
+                {invoices.map((inv) => (
+                  <option key={inv.id} value={inv.invoiceNumber}>
+                    {inv.invoiceNumber} · {formatINR(inv.amount)} · {inv.status}{" "}
+                    · {inv.description}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-[12px] font-semibold text-zinc-700">
@@ -834,6 +912,31 @@ function RecordPaymentModal({
               className="min-h-[44px] w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-[13px]"
             />
           </div>
+
+          {!existingPayment && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-zinc-50 px-3 py-2 text-[12px] font-medium text-zinc-700">
+              <input
+                type="checkbox"
+                checked={syncToInvoice}
+                onChange={(e) => setSyncToInvoice(e.target.checked)}
+                className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
+              />
+              <span>
+                {selectedInvoiceNum
+                  ? `Also mark ${selectedInvoiceNum} as synced in Finance`
+                  : "Also auto-create this invoice in Finance → Income"}
+              </span>
+            </label>
+          )}
+          {existingPayment && existingPayment.referenceNumber ? (
+            <p className="rounded-lg bg-emerald-50/70 px-3 py-2 text-[11.5px] font-medium text-emerald-800">
+              Linked to{" "}
+              <span className="font-mono font-semibold">
+                {existingPayment.referenceNumber}
+              </span>{" "}
+              — updating here also updates Finance → Income automatically.
+            </p>
+          ) : null}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

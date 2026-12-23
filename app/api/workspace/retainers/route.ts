@@ -76,14 +76,66 @@ export async function POST(request: NextRequest) {
         ? new Date()
         : null;
     const paymentMethod = String(body.paymentMethod ?? "bank_transfer").trim();
-    const referenceNumber = String(body.referenceNumber ?? "").trim();
+    let referenceNumber = String(body.referenceNumber ?? "").trim();
     const notes = String(body.notes ?? "").trim();
+    const syncToInvoice = body.syncToInvoice !== false;
 
     if (!collectionId || amount <= 0) {
       return NextResponse.json(
         { error: "Collection and a positive amount are required." },
         { status: 400 }
       );
+    }
+
+    // Two-way sync with Finance Invoices
+    if (syncToInvoice) {
+      const col = await prisma.collection.findUnique({
+        where: { id: collectionId },
+        select: { name: true },
+      });
+
+      if (referenceNumber) {
+        const existingInv = await prisma.invoice.findFirst({
+          where: {
+            invoiceNumber: { equals: referenceNumber, mode: "insensitive" },
+          },
+          select: { id: true, invoiceNumber: true },
+        });
+        if (existingInv) {
+          referenceNumber = existingInv.invoiceNumber;
+          await prisma.invoice.update({
+            where: { id: existingInv.id },
+            data: {
+              status: status === "paid" ? "Paid" : "Unpaid",
+              paidAt: status === "paid" ? (paidDate ?? new Date()) : null,
+            },
+          });
+        }
+      } else if (col) {
+        // Auto-create a linked Finance Invoice so user only enters payment once
+        const latest = await prisma.invoice.findMany({
+          select: { invoiceNumber: true },
+        });
+        const maxNum = latest.reduce((max, row) => {
+          const match = row.invoiceNumber.match(/(\d+)$/);
+          const n = match ? parseInt(match[1], 10) : 0;
+          return Math.max(max, n);
+        }, 0);
+        const nextInvNumber = `SXL-INV-${String(maxNum + 1).padStart(3, "0")}`;
+        const createdInv = await prisma.invoice.create({
+          data: {
+            invoiceNumber: nextInvNumber,
+            issuedAt: dueDate,
+            dueAt: dueDate,
+            paidAt: status === "paid" ? (paidDate ?? new Date()) : null,
+            client: col.name,
+            description: notes || `${col.name} Retainer`,
+            amount,
+            status: status === "paid" ? "Paid" : "Unpaid",
+          },
+        });
+        referenceNumber = createdInv.invoiceNumber;
+      }
     }
 
     const created = await prisma.retainerPayment.create({

@@ -60,6 +60,31 @@ export async function PATCH(
       data,
     });
 
+    // Two-way sync: if this payment is linked to a Finance Invoice, mirror status & paidDate
+    if (updated.referenceNumber.trim()) {
+      const linkedInv = await prisma.invoice.findFirst({
+        where: {
+          invoiceNumber: {
+            equals: updated.referenceNumber.trim(),
+            mode: "insensitive",
+          },
+        },
+        select: { id: true },
+      });
+      if (linkedInv) {
+        await prisma.invoice.update({
+          where: { id: linkedInv.id },
+          data: {
+            status: updated.status === "paid" ? "Paid" : "Unpaid",
+            paidAt:
+              updated.status === "paid"
+                ? (updated.paidDate ?? new Date())
+                : null,
+          },
+        });
+      }
+    }
+
     return NextResponse.json({
       id: updated.id,
       collectionId: updated.collectionId,

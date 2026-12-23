@@ -57,11 +57,17 @@ export async function GET(request: NextRequest) {
     const statusParam = searchParams.get("status");
     const yearParam = searchParams.get("year");
     const monthParam = searchParams.get("month");
+    const clientParam = searchParams.get("client");
 
     const where: {
       status?: "Paid" | "Unpaid";
+      client?: { equals: string; mode: "insensitive" };
       issuedAt?: { gte: Date; lt: Date };
     } = {};
+
+    if (clientParam && clientParam.trim()) {
+      where.client = { equals: clientParam.trim(), mode: "insensitive" };
+    }
 
     if (statusParam === "Paid" || statusParam === "Unpaid") {
       where.status = statusParam;
@@ -164,6 +170,35 @@ export async function POST(request: NextRequest) {
         status,
       },
     });
+
+    // Two-way sync: mirror new invoice into matching Workspace Collection retainer history
+    const matchedCollection = await prisma.collection.findFirst({
+      where: { name: { equals: client, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (matchedCollection) {
+      const todayStart = new Date();
+      todayStart.setUTCHours(0, 0, 0, 0);
+      const refDue = created.dueAt ?? created.issuedAt;
+      await prisma.retainerPayment.create({
+        data: {
+          collectionId: matchedCollection.id,
+          amount: created.amount,
+          currency: "INR",
+          dueDate: refDue,
+          paidDate: created.paidAt,
+          status:
+            created.status === "Paid"
+              ? "paid"
+              : refDue.getTime() < todayStart.getTime()
+                ? "overdue"
+                : "pending",
+          paymentMethod: "bank_transfer",
+          referenceNumber: created.invoiceNumber,
+          notes: created.description,
+        },
+      });
+    }
 
     return NextResponse.json(serializeInvoice(created), { status: 201 });
   } catch (error) {
