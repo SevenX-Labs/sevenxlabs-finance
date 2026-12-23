@@ -20,6 +20,13 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata: Metadata = {
   title: "SevenX Finance — Business Overview",
   description: "SevenX Labs · Income, expenses, profit, runway & receivables",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: "/apple-icon.png",
+  },
 };
 
 /** Applies the saved theme before first paint. See settings-context.tsx. */
