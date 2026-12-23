@@ -338,7 +338,7 @@ export function WorkspaceHub({
         c.id === updated.collectionId
           ? {
               ...c,
-              tasks: c.tasks.map((t) => (t.id === updated.id ? updated : t)),
+              tasks: c.tasks.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)),
             }
           : c
       )
@@ -585,7 +585,7 @@ export function WorkspaceHub({
         c.id === collectionId
           ? {
               ...c,
-              tasks: c.tasks.map((t) => (t.id === taskId ? updated : t)),
+              tasks: c.tasks.map((t) => (t.id === taskId ? { ...t, ...updated } : t)),
             }
           : c
       )
@@ -1013,6 +1013,7 @@ export function WorkspaceHub({
                           }`}
                         >
                           {task.title}
+                          {task.clientRequest !== undefined && <ClientRequestTag />}
                         </div>
                         {task.dueDate ? (
                           <div className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-zinc-500">
@@ -1716,6 +1717,7 @@ export function WorkspaceHub({
                                   }`}
                                 >
                                   {task.title}
+                                  {task.clientRequest !== undefined && <ClientRequestTag />}
                                 </button>
                                 <div className="flex shrink-0 items-center gap-0.5">
                                   <button
@@ -1882,6 +1884,7 @@ export function WorkspaceHub({
                             }`}
                           >
                             {task.title}
+                            {task.clientRequest !== undefined && <ClientRequestTag />}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-zinc-500">
                             <span className="inline-flex items-center gap-1">
@@ -2269,6 +2272,14 @@ export function WorkspaceHub({
   );
 }
 
+function ClientRequestTag() {
+  return (
+    <span className="mx-1.5 inline-block rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10.5px] font-semibold text-blue-700">
+      Client Request
+    </span>
+  );
+}
+
 function TaskDetailModal({
   task,
   initialMode,
@@ -2401,6 +2412,14 @@ function TaskDetailModal({
             >
               {task.title}
             </p>
+            {task.clientRequest !== undefined && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-[13px] text-zinc-700">
+                <ClientRequestTag />
+                {task.clientRequest && (
+                  <p className="mt-2 break-words whitespace-pre-wrap">{task.clientRequest}</p>
+                )}
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <span

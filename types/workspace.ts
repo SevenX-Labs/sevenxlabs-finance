@@ -42,6 +42,8 @@ export interface WorkspaceTask {
   dueDate: string | null;
   createdAt: string;
   updatedAt?: string;
+  /** Set when a client asked for this on their portal: what they wrote. */
+  clientRequest?: string;
 }
 
 export interface WorkspaceNote {

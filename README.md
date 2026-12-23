@@ -84,4 +84,28 @@ preview URLs with these settings. Use the email link there (add the URL to the
 redirect list), or a separate Supabase project with RP ID `localhost`.
 
 Every API route must start with `authorize()` from `lib/auth/guard.ts`.
-`proxy.ts` only does a first pass.
+`proxy.ts` only does a first pass. The exception is the client portal: its
+public routes use `clientRoute()` from `lib/portal-auth.ts`, which checks the
+client's token, and its admin routes use `adminRoute()`, which calls
+`authorize()`.
+
+## Client portal
+
+Gives each client (a Workspace collection) a page with live payments, progress,
+deliverables, requests and messages. Managed under `/settings`.
+
+1. **Database and file bucket** – run this *before* deploying the code:
+
+   ```bash
+   npx prisma db execute --file prisma/sql/client-portal.sql
+   ```
+
+2. **Environment** – set `SUPABASE_SERVICE_ROLE_KEY` to allow file uploads.
+   Without it the portal works, but file inputs are hidden.
+
+3. **Payment details** – fill in Settings → Payment Details. They appear on the
+   portals created by that user; without them there is no Pay Now button.
+
+A portal link is `/portal/<slug>?key=<token>`. The token is the only credential:
+the slug comes from the client's name, so it can be guessed and grants nothing.
+Regenerating the token stops the old link and code.

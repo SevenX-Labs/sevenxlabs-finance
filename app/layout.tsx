@@ -29,8 +29,11 @@ export const metadata: Metadata = {
   },
 };
 
-/** Applies the saved theme before first paint. See settings-context.tsx. */
-const APPEARANCE_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("sx-appearance"))||["system","emerald",false],r=document.documentElement;if(a[0]==="dark"||(a[0]==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))r.classList.add("dark");r.dataset.accent=a[1];if(a[2])r.setAttribute("data-compact","")}catch(e){}`;
+/**
+ * Applies the saved theme before first paint. See settings-context.tsx.
+ * The client portal is light only.
+ */
+const APPEARANCE_SCRIPT = `if(!/^\\/portal(\\/|$)/.test(location.pathname))try{var a=JSON.parse(localStorage.getItem("sx-appearance"))||["system","emerald",false],r=document.documentElement;if(a[0]==="dark"||(a[0]==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))r.classList.add("dark");r.dataset.accent=a[1];if(a[2])r.setAttribute("data-compact","")}catch(e){}`;
 
 export default function RootLayout({
   children,

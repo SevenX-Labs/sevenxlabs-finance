@@ -102,6 +102,7 @@ model Collection {
   links            WorkspaceLink[]
   secrets          WorkspaceSecret[]
   retainerPayments RetainerPayment[]
+  portal           Portal?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
@@ -123,6 +124,8 @@ model RetainerPayment {
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
 
+  portalSubmissions PortalPaymentSubmission[]
+
   @@index([collectionId])
   @@index([status])
   @@index([dueDate])
@@ -139,6 +142,9 @@ model WorkspaceTask {
   dueDate      DateTime?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
+
+  portalRequest      PortalTaskRequest?
+  portalDeliverables PortalDeliverable[]
 
   @@index([collectionId])
   @@index([status])
@@ -277,4 +283,194 @@ model AuditLog {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("audit_log")
+}
+
+// ─── Client portal ───────────────────────────────────────────────────────────
+// Tables, CHECK constraints for the status columns, and Row Level Security live
+// in prisma/sql/client-portal.sql. Payments, tasks and the client name are read
+// live from the models above, never copied.
+
+// One per collection. `token` is the client's access code: whoever has it is in.
+// `slug` only makes the URL readable and grants nothing.
+model Portal {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  collectionId   String    @unique @map("collection_id")
+  userId         String    @map("user_id") @db.Uuid
+  token          String    @unique
+  slug           String    @unique
+  isActive       Boolean   @default(true) @map("is_active")
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(3)
+  welcomeMessage String    @default("Welcome to your project portal") @map("welcome_message")
+  projectStatus  String    @default("active") @map("project_status")
+
+  showPayments      Boolean @default(true) @map("show_payments")
+  showDeliverables  Boolean @default(true) @map("show_deliverables")
+  showMilestones    Boolean @default(true) @map("show_milestones")
+  showFiles         Boolean @default(true) @map("show_files")
+  allowTaskRequests Boolean @default(true) @map("allow_task_requests")
+  allowFeedback     Boolean @default(true) @map("allow_feedback")
+  allowMessages     Boolean @default(true) @map("allow_messages")
+  showPayButton     Boolean @default(true) @map("show_pay_button")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  collection   Collection                @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  taskRequests PortalTaskRequest[]
+  messages     PortalMessage[]
+  deliverables PortalDeliverable[]
+  feedback     PortalFeedback[]
+  milestones   PortalMilestone[]
+  activity     PortalActivity[]
+  submissions  PortalPaymentSubmission[]
+
+  @@map("portal_tokens")
+}
+
+// UPI and bank details shown on the portals a user created.
+model PaymentInfo {
+  userId         String   @id @map("user_id") @db.Uuid
+  upiId          String   @default("") @map("upi_id")
+  qrImageUrl     String   @default("") @map("qr_image_url")
+  bankName       String   @default("") @map("bank_name")
+  accountHolder  String   @default("") @map("account_holder")
+  accountNumber  String   @default("") @map("account_number")
+  ifscCode       String   @default("") @map("ifsc_code")
+  additionalNote String   @default("") @map("additional_note")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("payment_info")
+}
+
+model PortalTaskRequest {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId       String   @map("portal_id") @db.Uuid
+  title          String
+  description    String   @default("")
+  priority       String   @default("normal")
+  status         String   @default("pending_review")
+  declineReason  String   @default("") @map("decline_reason")
+  attachmentPath String?  @map("attachment_path")
+  attachmentName String?  @map("attachment_name")
+  linkedTaskId   String?  @unique @map("linked_task_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  portal     Portal         @relation(fields: [portalId], references: [id], onDelete: Cascade)
+  linkedTask WorkspaceTask? @relation(fields: [linkedTaskId], references: [id], onDelete: SetNull)
+
+  @@index([portalId, createdAt(sort: Desc)])
+  @@map("portal_task_requests")
+}
+
+model PortalDeliverable {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId     String   @map("portal_id") @db.Uuid
+  taskId       String?  @map("task_id")
+  title        String
+  status       String   @default("in_progress")
+  filePath     String?  @map("file_path")
+  fileName     String?  @map("file_name")
+  clientStatus String   @default("pending") @map("client_status")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  portal   Portal           @relation(fields: [portalId], references: [id], onDelete: Cascade)
+  task     WorkspaceTask?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  feedback PortalFeedback[]
+
+  @@index([portalId, createdAt(sort: Desc)])
+  @@index([taskId])
+  @@map("portal_deliverables")
+}
+
+model PortalFeedback {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId      String   @map("portal_id") @db.Uuid
+  deliverableId String   @map("deliverable_id") @db.Uuid
+  feedbackType  String   @map("feedback_type")
+  comment       String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portal      Portal            @relation(fields: [portalId], references: [id], onDelete: Cascade)
+  deliverable PortalDeliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+
+  @@index([portalId])
+  @@index([deliverableId, createdAt(sort: Desc)])
+  @@map("portal_feedback")
+}
+
+model PortalMessage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId  String   @map("portal_id") @db.Uuid
+  sender    String
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portal Portal @relation(fields: [portalId], references: [id], onDelete: Cascade)
+
+  @@index([portalId, createdAt(sort: Desc)])
+  @@map("portal_messages")
+}
+
+model PortalMilestone {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId  String    @map("portal_id") @db.Uuid
+  title     String
+  status    String    @default("upcoming")
+  dueDate   DateTime? @map("due_date") @db.Date
+  position  Int       @default(0)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portal Portal @relation(fields: [portalId], references: [id], onDelete: Cascade)
+
+  @@index([portalId, position])
+  @@map("portal_milestones")
+}
+
+model PortalPaymentSubmission {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId          String    @map("portal_id") @db.Uuid
+  retainerPaymentId String?   @map("retainer_payment_id")
+  amount            Int
+  currency          String    @default("INR")
+  paymentMethod     String    @default("upi") @map("payment_method")
+  transactionId     String    @default("") @map("transaction_id")
+  screenshotPath    String?   @map("screenshot_path")
+  status            String    @default("pending_verification")
+  rejectionReason   String    @default("") @map("rejection_reason")
+  submittedAt       DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(3)
+
+  portal          Portal           @relation(fields: [portalId], references: [id], onDelete: Cascade)
+  retainerPayment RetainerPayment? @relation(fields: [retainerPaymentId], references: [id], onDelete: SetNull)
+
+  @@index([portalId, submittedAt(sort: Desc)])
+  @@index([retainerPaymentId])
+  @@map("portal_payment_submissions")
+}
+
+model PortalActivity {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId  String   @map("portal_id") @db.Uuid
+  action    String
+  details   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portal Portal @relation(fields: [portalId], references: [id], onDelete: Cascade)
+
+  @@index([portalId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("portal_activity")
+}
+
+// Fixed-window counters. In the database because serverless instances share no
+// memory.
+model PortalRateLimit {
+  key         String   @id
+  count       Int      @default(1)
+  windowStart DateTime @default(now()) @map("window_start") @db.Timestamptz(3)
+
+  @@map("portal_rate_limits")
 }

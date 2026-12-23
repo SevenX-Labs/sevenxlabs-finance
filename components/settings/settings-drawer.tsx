@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowLeft,
   Bell,
   ChevronRight,
+  CreditCard,
   Database,
   Info,
   KeyRound,
@@ -13,6 +15,7 @@ import {
   ShieldCheck,
   Smartphone,
   User,
+  Users,
   X,
 } from "lucide-react";
 import { AboutSection } from "@/components/settings/about-section";
@@ -40,6 +43,11 @@ const SECTIONS = [
   { id: "admin", label: "Admin", icon: KeyRound },
   { id: "about", label: "About", icon: Info },
 ] as const;
+/** These need more room than the drawer has. */
+const PAGES = [
+  { href: "/settings?tab=portals", label: "Client portals", icon: Users },
+  { href: "/settings?tab=payment", label: "Payment details", icon: CreditCard },
+];
 type SectionId = (typeof SECTIONS)[number]["id"];
 
 const iconButton =
@@ -90,6 +98,18 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
                 <span className="flex-1">{label}</span>
                 <ChevronRight className="h-4 w-4 text-zinc-400" />
               </button>
+            ))}
+            {PAGES.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={onClose} // Next keeps this page's state for the way back
+                className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-zinc-800 hover:bg-zinc-100"
+              >
+                <Icon className="h-4.5 w-4.5 text-zinc-500" strokeWidth={1.85} />
+                <span className="flex-1">{label}</span>
+                <ChevronRight className="h-4 w-4 text-zinc-400" />
+              </Link>
             ))}
           </nav>
         )}

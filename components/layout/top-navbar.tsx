@@ -23,6 +23,7 @@ import {
 import type { Invoice, NavSectionId, PeriodFilter } from "@/types/finance";
 import type { AppMode, WorkspaceSectionId } from "@/types/workspace";
 import { ProfileMenu } from "@/components/layout/profile-menu";
+import { PortalNotificationBadge } from "@/components/portal/portal-notification-badge";
 import { fiscalYearLabel } from "@/lib/fiscal-year";
 import { formatINR } from "@/lib/format";
 
@@ -445,6 +446,8 @@ export function TopNavbar({
               <Search className="h-4 w-4" strokeWidth={1.85} />
             </button>
 
+            <PortalNotificationBadge />
+
             <button
               type="button"
               aria-label="Settings"
@@ -452,7 +455,8 @@ export function TopNavbar({
                 setPeriodOpen(false);
                 onOpenSettings();
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-500 shadow-xs transition-all hover:border-zinc-300 hover:text-zinc-950"
+              // Where space is tight, the profile menu is the way to Settings
+              className="hidden h-9 w-9 min-[1400px]:flex sm:max-lg:flex items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-500 shadow-xs transition-all hover:border-zinc-300 hover:text-zinc-950"
             >
               <Settings className="h-4 w-4" strokeWidth={1.85} />
             </button>

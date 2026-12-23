@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorize } from "@/lib/auth/guard";
+import { syncRequestWithTask } from "@/lib/portal-admin";
 import { prisma } from "@/lib/prisma";
 
 export async function PATCH(
@@ -49,6 +50,7 @@ export async function PATCH(
     }
 
     const updated = await prisma.workspaceTask.update({ where: { id }, data });
+    if (data.status) await syncRequestWithTask(id, data.status);
     return NextResponse.json({
       id: updated.id,
       collectionId: updated.collectionId,

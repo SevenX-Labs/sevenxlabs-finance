@@ -138,6 +138,13 @@ export async function GET() {
   if (auth instanceof NextResponse) return auth;
 
   try {
+    // Tasks that came from a client's portal. Optional: the board works without
+    const clientRequests = prisma.portalTaskRequest
+      .findMany({
+        where: { linkedTaskId: { not: null } },
+        select: { linkedTaskId: true, description: true },
+      })
+      .catch(() => []);
     const collections = await prisma.collection.findMany({
       include: {
         tasks: {
@@ -165,15 +172,18 @@ export async function GET() {
     });
     // Usernames and notes are part of the vault: withhold them while it is locked
     const vaultOpen = await isVaultUnlocked(auth.sessionId);
+    const requestByTask = new Map(
+      (await clientRequests).map((r) => [r.linkedTaskId, r.description])
+    );
     return NextResponse.json(
-      collections.map((c) =>
-        vaultOpen
-          ? serializeCollection(c)
-          : {
-              ...serializeCollection({ ...c, secrets: [] }),
-              secretCount: c.secrets.length,
-            }
-      )
+      collections.map((c) => {
+        const body = serializeCollection(vaultOpen ? c : { ...c, secrets: [] });
+        return {
+          ...body,
+          tasks: body.tasks.map((t) => ({ ...t, clientRequest: requestByTask.get(t.id) })),
+          ...(!vaultOpen && { secretCount: c.secrets.length }),
+        };
+      })
     );
   } catch (error) {
     console.error("GET /api/workspace/collections failed:", error);

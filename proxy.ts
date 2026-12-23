@@ -19,8 +19,20 @@ import {
  */
 const PUBLIC_API = ["/api/health", "/api/auth/magic-link"];
 
+const isUnder = (pathname: string, base: string) =>
+  pathname === base || pathname.startsWith(`${base}/`);
+
+/** Clients have no account: portal pages and routes check a portal token. */
+function isClientPortal(pathname: string) {
+  return (
+    isUnder(pathname, "/portal") ||
+    (isUnder(pathname, "/api/portal") && !isUnder(pathname, "/api/portal/admin"))
+  );
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (isClientPortal(pathname)) return NextResponse.next();
   const isApi = pathname.startsWith("/api/");
   let response = NextResponse.next({ request });
   let signedIn = false;

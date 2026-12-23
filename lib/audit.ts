@@ -31,7 +31,14 @@ export type AuditAction =
   | "admin.claimed"
   | "admin.transferred"
   | "admin.device.removed"
-  | "admin.device.forgotten";
+  | "admin.device.forgotten"
+  | "portal.created"
+  | "portal.updated"
+  | "portal.token.regenerated"
+  | "portal.deleted"
+  | "portal.payment.verified"
+  | "portal.payment.rejected"
+  | "payment_info.updated";
 
 export async function requestMeta() {
   const h = await headers();

@@ -1,0 +1,83 @@
+import { logAudit } from "@/lib/audit";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import {
+  cleanText,
+  LIMITS,
+  pick,
+  PORTAL_PERMISSIONS,
+  PROJECT_STATUSES,
+  slugError,
+  type PortalPermission,
+} from "@/lib/portal";
+import { adminRoute, createToken, fail, readBody, reply } from "@/lib/portal-auth";
+import { isUniqueViolation, PORTAL_SUMMARY, toSummary } from "@/lib/portal-admin";
+import { removeFiles, uploadsEnabled } from "@/lib/portal-files";
+import { prisma } from "@/lib/prisma";
+
+const load = (id: string) =>
+  prisma.portal.findUniqueOrThrow({ where: { id }, include: PORTAL_SUMMARY });
+
+export const GET = adminRoute(async (portal) =>
+  reply({ ...toSummary(await load(portal.id)), uploadsEnabled: uploadsEnabled() })
+);
+
+export const PATCH = adminRoute(async (portal, request, auth) => {
+  const body = await readBody(request);
+  const data: Prisma.PortalUpdateInput = {};
+
+  for (const key of Object.keys(PORTAL_PERMISSIONS) as PortalPermission[]) {
+    if (typeof body[key] === "boolean") data[key] = body[key];
+  }
+  if (typeof body.isActive === "boolean") data.isActive = body.isActive;
+  if (body.slug !== undefined) {
+    const slug = cleanText(body.slug, 60);
+    const problem = slugError(slug);
+    if (problem) return fail(400, problem);
+    data.slug = slug;
+  }
+  if (body.welcomeMessage !== undefined) {
+    data.welcomeMessage = cleanText(body.welcomeMessage, LIMITS.welcome);
+  }
+  if (body.projectStatus !== undefined) {
+    data.projectStatus = pick(PROJECT_STATUSES, body.projectStatus);
+  }
+  if (body.expiresOn !== undefined) {
+    // Open until the end of that day in India
+    const date = body.expiresOn ? new Date(`${body.expiresOn}T23:59:59+05:30`) : null;
+    if (date && Number.isNaN(date.getTime())) return fail(400, "Invalid expiry date.");
+    data.expiresAt = date;
+  }
+  if (body.regenerateToken === true) data.token = createToken();
+  const fields = Object.keys(data);
+  if (fields.length === 0) return fail(400, "Nothing to change.");
+
+  try {
+    await prisma.portal.update({ where: { id: portal.id }, data });
+  } catch (error) {
+    if (isUniqueViolation(error)) return fail(409, "That slug is already in use.");
+    throw error;
+  }
+  await logAudit(
+    auth.userId,
+    data.token ? "portal.token.regenerated" : "portal.updated",
+    { slug: portal.slug, fields }
+  );
+  return reply(toSummary(await load(portal.id)));
+});
+
+export const DELETE = adminRoute(async (portal, _request, auth) => {
+  const where = { portalId: portal.id };
+  const [requests, deliverables, submissions] = await Promise.all([
+    prisma.portalTaskRequest.findMany({ where, select: { attachmentPath: true } }),
+    prisma.portalDeliverable.findMany({ where, select: { filePath: true } }),
+    prisma.portalPaymentSubmission.findMany({ where, select: { screenshotPath: true } }),
+  ]);
+  await prisma.portal.delete({ where: { id: portal.id } });
+  await removeFiles([
+    ...requests.map((r) => r.attachmentPath),
+    ...deliverables.map((d) => d.filePath),
+    ...submissions.map((s) => s.screenshotPath),
+  ]);
+  await logAudit(auth.userId, "portal.deleted", { slug: portal.slug });
+  return reply({ ok: true });
+});
