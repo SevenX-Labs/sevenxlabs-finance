@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const body = await request.json();
+    const data: {
+      title?: string;
+      status?: "todo" | "in_progress" | "done";
+      priority?: "low" | "medium" | "high";
+      dueDate?: Date | null;
+    } = {};
+
+    if (typeof body.title === "string" && body.title.trim()) {
+      data.title = body.title.trim();
+    }
+    if (
+      body.status === "todo" ||
+      body.status === "in_progress" ||
+      body.status === "done"
+    ) {
+      data.status = body.status;
+    }
+    if (
+      body.priority === "low" ||
+      body.priority === "medium" ||
+      body.priority === "high"
+    ) {
+      data.priority = body.priority;
+    }
+    if (body.dueDate !== undefined) {
+      data.dueDate = body.dueDate
+        ? new Date(`${String(body.dueDate).slice(0, 10)}T12:00:00Z`)
+        : null;
+    }
+
+    const updated = await prisma.workspaceTask.update({ where: { id }, data });
+    return NextResponse.json({
+      id: updated.id,
+      collectionId: updated.collectionId,
+      title: updated.title,
+      status: updated.status,
+      priority: updated.priority,
+      dueDate: updated.dueDate ? updated.dueDate.toISOString() : null,
+      createdAt: updated.createdAt.toISOString(),
+    });
+  } catch (error) {
+    console.error("PATCH /api/workspace/tasks/[id] failed:", error);
+    return NextResponse.json(
+      { error: "Failed to update task" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    await prisma.workspaceTask.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/workspace/tasks/[id] failed:", error);
+    return NextResponse.json(
+      { error: "Failed to delete task" },
+      { status: 500 }
+    );
+  }
+}

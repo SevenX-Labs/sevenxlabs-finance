@@ -18,6 +18,24 @@ enum ExpenseType {
   personal
 }
 
+enum CollectionKind {
+  client
+  internal
+  custom
+}
+
+enum TaskStatus {
+  todo
+  in_progress
+  done
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+}
+
 model Invoice {
   id            String        @id @default(cuid())
   invoiceNumber String        @unique
@@ -52,4 +70,75 @@ model Expense {
   @@index([spentAt])
   @@index([type])
   @@index([category])
+}
+
+model Collection {
+  id          String            @id @default(cuid())
+  name        String            @unique
+  description String            @default("")
+  color       String            @default("#09090B")
+  kind        CollectionKind    @default(client)
+  tasks       WorkspaceTask[]
+  notes       WorkspaceNote[]
+  links       WorkspaceLink[]
+  secrets     WorkspaceSecret[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([kind])
+}
+
+model WorkspaceTask {
+  id           String       @id @default(cuid())
+  collectionId String
+  collection   Collection   @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  title        String
+  status       TaskStatus   @default(todo)
+  priority     TaskPriority @default(medium)
+  dueDate      DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([collectionId])
+  @@index([status])
+}
+
+model WorkspaceNote {
+  id           String     @id @default(cuid())
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  title        String
+  content      String
+  noteDate     DateTime   @default(now())
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([collectionId])
+  @@index([noteDate])
+}
+
+model WorkspaceLink {
+  id           String     @id @default(cuid())
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  label        String
+  url          String
+  createdAt    DateTime   @default(now())
+
+  @@index([collectionId])
+}
+
+model WorkspaceSecret {
+  id                String     @id @default(cuid())
+  collectionId      String
+  collection        Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  service           String
+  username          String     @default("")
+  encryptedPassword String
+  url               String     @default("")
+  notes             String     @default("")
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([collectionId])
 }

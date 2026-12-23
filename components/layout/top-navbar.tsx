@@ -4,16 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Calendar,
+  CheckSquare,
   ChevronDown,
   Clock,
   DollarSign,
+  FolderKanban,
   LayoutGrid,
+  Link2,
+  NotebookPen,
   Receipt,
   Search,
+  ShieldCheck,
   TrendingUp,
   Users,
+  Wallet,
 } from "lucide-react";
 import type { Invoice, NavSectionId, PeriodFilter } from "@/types/finance";
+import type { AppMode, WorkspaceSectionId } from "@/types/workspace";
 import { formatINR } from "@/lib/format";
 
 interface AvailablePeriods {
@@ -22,68 +29,107 @@ interface AvailablePeriods {
 }
 
 interface TopNavbarProps {
+  mode: AppMode;
+  onChangeMode: (mode: AppMode) => void;
   activeSection: NavSectionId;
   onSelectSection: (section: NavSectionId) => void;
+  workspaceSection: WorkspaceSectionId;
+  onSelectWorkspaceSection: (section: WorkspaceSectionId) => void;
   invoices?: Invoice[];
   period?: PeriodFilter;
   onChangePeriod?: (period: PeriodFilter) => void;
   availablePeriods?: AvailablePeriods;
 }
 
-const NAV_ITEMS: {
+const FINANCE_NAV_ITEMS: {
   id: NavSectionId;
   label: string;
-  shortLabel: string;
   description: string;
   icon: typeof LayoutGrid;
 }[] = [
   {
     id: "overview",
     label: "Overview",
-    shortLabel: "Home",
     description: "Income, expenses, profit & cash flow",
     icon: LayoutGrid,
   },
   {
     id: "income",
     label: "Income",
-    shortLabel: "Income",
     description: "Invoices & payments from clients",
     icon: DollarSign,
   },
   {
     id: "expenses",
     label: "Expenses",
-    shortLabel: "Spend",
     description: "Business & personal spending",
     icon: Receipt,
   },
   {
     id: "receivables",
     label: "Receivables",
-    shortLabel: "Due",
     description: "Money clients still owe you",
     icon: Clock,
   },
   {
     id: "clients",
     label: "Clients",
-    shortLabel: "Clients",
     description: "Client revenue, share & status",
     icon: Users,
   },
   {
     id: "reports",
     label: "Reports",
-    shortLabel: "Reports",
     description: "Profit, loss & margin summary",
     icon: TrendingUp,
   },
 ];
 
+const WORKSPACE_NAV_ITEMS: {
+  id: WorkspaceSectionId;
+  label: string;
+  description: string;
+  icon: typeof FolderKanban;
+}[] = [
+  {
+    id: "collections",
+    label: "Collections",
+    description: "Client & internal agency collections",
+    icon: FolderKanban,
+  },
+  {
+    id: "tasks",
+    label: "Tasks",
+    description: "All tasks across every collection",
+    icon: CheckSquare,
+  },
+  {
+    id: "notes",
+    label: "Notes",
+    description: "Meeting notes & call decisions",
+    icon: NotebookPen,
+  },
+  {
+    id: "links",
+    label: "Links",
+    description: "Canva, GitHub, panels & key URLs",
+    icon: Link2,
+  },
+  {
+    id: "vault",
+    label: "Vault",
+    description: "Encrypted third-party logins & keys",
+    icon: ShieldCheck,
+  },
+];
+
 export function TopNavbar({
+  mode,
+  onChangeMode,
   activeSection,
   onSelectSection,
+  workspaceSection,
+  onSelectWorkspaceSection,
   invoices = [],
   period = { mode: "all" },
   onChangePeriod,
@@ -133,15 +179,24 @@ export function TopNavbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleSelect = (id: NavSectionId) => {
+  const handleSelectFinance = (id: NavSectionId) => {
+    onChangeMode("finance");
     onSelectSection(id);
     setSearchOpen(false);
     setPeriodOpen(false);
     setQuery("");
   };
 
+  const handleSelectWorkspace = (id: WorkspaceSectionId) => {
+    onChangeMode("workspace");
+    onSelectWorkspaceSection(id);
+    setSearchOpen(false);
+    setPeriodOpen(false);
+    setQuery("");
+  };
+
   const trimmed = query.trim().toLowerCase();
-  const matchedNav = NAV_ITEMS.filter(
+  const matchedNav = FINANCE_NAV_ITEMS.filter(
     (item) =>
       !trimmed ||
       item.label.toLowerCase().includes(trimmed) ||
@@ -163,156 +218,207 @@ export function TopNavbar({
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 w-full border-b border-zinc-200/70 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-15 max-w-[1360px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
-          {/* Brand */}
-          <button
-            type="button"
-            onClick={() => handleSelect("overview")}
-            className="group flex shrink-0 items-center gap-2.5 text-left"
+          {/* Left: Mode Switcher (replaces logo) */}
+          <div
+            role="tablist"
+            aria-label="App mode switcher"
+            className="inline-flex shrink-0 items-center rounded-full border border-zinc-200/90 bg-zinc-100/90 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-950 font-mono text-[11px] font-bold text-white shadow-sm transition-transform duration-200 group-hover:scale-105 sm:h-9 sm:w-9 sm:text-[12px]">
-              7X
-            </div>
-            <div className="leading-none">
-              <div className="font-mono text-[13.5px] font-bold tracking-[0.12em] text-zinc-950 sm:text-[14.5px]">
-                SEVENX
-              </div>
-              <div className="mt-0.5 font-mono text-[9px] font-semibold tracking-[0.22em] text-zinc-500 sm:mt-1 sm:text-[9.5px]">
-                FINANCE
-              </div>
-            </div>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "finance"}
+              onClick={() => onChangeMode("finance")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
+                mode === "finance"
+                  ? "bg-zinc-950 text-white shadow-sm"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              <Wallet className="h-3.5 w-3.5" strokeWidth={2} />
+              <span>Finance</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "workspace"}
+              onClick={() => onChangeMode("workspace")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-all duration-200 sm:px-3.5 sm:text-[13px] ${
+                mode === "workspace"
+                  ? "bg-zinc-950 text-white shadow-sm"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              <FolderKanban className="h-3.5 w-3.5" strokeWidth={2} />
+              <span>Workspace</span>
+            </button>
+          </div>
 
           {/* Center Pill Nav — desktop only */}
-          <nav
-            aria-label="Main menu"
-            className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] lg:flex"
-          >
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelect(item.id)}
-                  className={`relative flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-medium transition-all duration-200 ${
-                    isActive
-                      ? "bg-zinc-950 text-white shadow-[0_2px_8px_rgba(9,9,11,0.18)]"
-                      : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950"
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-emerald-400" : "text-zinc-400"
-                    }`}
-                    strokeWidth={1.85}
-                  />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right Actions: Period Filter + Search (Bell removed) */}
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="relative" ref={periodRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setPeriodOpen((prev) => !prev);
-                  setSearchOpen(false);
-                }}
-                className="flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3 py-1.5 font-mono text-[11.5px] font-semibold tracking-[0.03em] text-zinc-800 shadow-xs transition-colors hover:border-zinc-300 sm:px-3.5 sm:text-[12px]"
-              >
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span>{periodLabel}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
-              </button>
-
-              {periodOpen && onChangePeriod && (
-                <div className="animate-scale-in absolute right-0 mt-2.5 w-58 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 shadow-[0_16px_48px_rgba(9,9,11,0.14)] sm:w-60">
+          {mode === "finance" ? (
+            <nav
+              aria-label="Finance menu"
+              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] lg:flex"
+            >
+              {FINANCE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                return (
                   <button
+                    key={item.id}
                     type="button"
-                    onClick={() => {
-                      onChangePeriod({ mode: "all" });
-                      setPeriodOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
-                      period.mode === "all"
-                        ? "bg-zinc-950 text-white"
-                        : "text-zinc-700 hover:bg-zinc-100"
+                    onClick={() => handleSelectFinance(item.id)}
+                    className={`relative flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-medium transition-all duration-200 ${
+                      isActive
+                        ? "bg-zinc-950 text-white shadow-[0_2px_8px_rgba(9,9,11,0.18)]"
+                        : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950"
                     }`}
                   >
-                    <span>All Time</span>
-                    <Calendar className="h-3.5 w-3.5 opacity-70" />
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? "text-emerald-400" : "text-zinc-400"
+                      }`}
+                      strokeWidth={1.85}
+                    />
+                    <span>{item.label}</span>
                   </button>
+                );
+              })}
+            </nav>
+          ) : (
+            <nav
+              aria-label="Workspace menu"
+              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] lg:flex"
+            >
+              {WORKSPACE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = workspaceSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectWorkspace(item.id)}
+                    className={`relative flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-medium transition-all duration-200 ${
+                      isActive
+                        ? "bg-zinc-950 text-white shadow-[0_2px_8px_rgba(9,9,11,0.18)]"
+                        : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? "text-emerald-400" : "text-zinc-400"
+                      }`}
+                      strokeWidth={1.85}
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
-                  {availablePeriods.years.length > 0 && (
-                    <div className="mt-2 border-t border-zinc-100 pt-2">
-                      <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
-                        By Year
-                      </div>
-                      <div className="flex flex-wrap gap-1 px-1">
-                        {availablePeriods.years.map((year) => (
-                          <button
-                            key={year}
-                            type="button"
-                            onClick={() => {
-                              onChangePeriod({ mode: "year", year });
-                              setPeriodOpen(false);
-                            }}
-                            className={`rounded-lg px-3 py-1.5 font-mono text-[12px] font-semibold transition-colors ${
-                              period.mode === "year" && period.year === year
-                                ? "bg-zinc-950 text-white"
-                                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                            }`}
-                          >
-                            {year}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+          {/* Right Actions */}
+          <div className="flex shrink-0 items-center gap-2">
+            {mode === "finance" && (
+              <div className="relative" ref={periodRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeriodOpen((prev) => !prev);
+                    setSearchOpen(false);
+                  }}
+                  className="flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-3 py-1.5 font-mono text-[11.5px] font-semibold tracking-[0.03em] text-zinc-800 shadow-xs transition-colors hover:border-zinc-300 sm:px-3.5 sm:text-[12px]"
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <span>{periodLabel}</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                </button>
 
-                  {availablePeriods.months.length > 0 && (
-                    <div className="mt-2 border-t border-zinc-100 pt-2">
-                      <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
-                        By Month
-                      </div>
-                      <div className="max-h-48 space-y-0.5 overflow-y-auto px-1">
-                        {availablePeriods.months.map((m) => {
-                          const active =
-                            period.mode === "month" &&
-                            period.year === m.year &&
-                            period.month === m.month;
-                          return (
+                {periodOpen && onChangePeriod && (
+                  <div className="animate-scale-in absolute right-0 mt-2.5 w-58 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 shadow-[0_16px_48px_rgba(9,9,11,0.14)] sm:w-60">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangePeriod({ mode: "all" });
+                        setPeriodOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
+                        period.mode === "all"
+                          ? "bg-zinc-950 text-white"
+                          : "text-zinc-700 hover:bg-zinc-100"
+                      }`}
+                    >
+                      <span>All Time</span>
+                      <Calendar className="h-3.5 w-3.5 opacity-70" />
+                    </button>
+
+                    {availablePeriods.years.length > 0 && (
+                      <div className="mt-2 border-t border-zinc-100 pt-2">
+                        <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
+                          By Year
+                        </div>
+                        <div className="flex flex-wrap gap-1 px-1">
+                          {availablePeriods.years.map((year) => (
                             <button
-                              key={`${m.year}-${m.month}`}
+                              key={year}
                               type="button"
                               onClick={() => {
-                                onChangePeriod({
-                                  mode: "month",
-                                  year: m.year,
-                                  month: m.month,
-                                });
+                                onChangePeriod({ mode: "year", year });
                                 setPeriodOpen(false);
                               }}
-                              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 font-mono text-[12px] font-medium transition-colors ${
-                                active
+                              className={`rounded-lg px-3 py-1.5 font-mono text-[12px] font-semibold transition-colors ${
+                                period.mode === "year" && period.year === year
                                   ? "bg-zinc-950 text-white"
-                                  : "text-zinc-700 hover:bg-zinc-100"
+                                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                               }`}
                             >
-                              <span>{m.label}</span>
+                              {year}
                             </button>
-                          );
-                        })}
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                    )}
+
+                    {availablePeriods.months.length > 0 && (
+                      <div className="mt-2 border-t border-zinc-100 pt-2">
+                        <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-zinc-400 uppercase">
+                          By Month
+                        </div>
+                        <div className="max-h-48 space-y-0.5 overflow-y-auto px-1">
+                          {availablePeriods.months.map((m) => {
+                            const active =
+                              period.mode === "month" &&
+                              period.year === m.year &&
+                              period.month === m.month;
+                            return (
+                              <button
+                                key={`${m.year}-${m.month}`}
+                                type="button"
+                                onClick={() => {
+                                  onChangePeriod({
+                                    mode: "month",
+                                    year: m.year,
+                                    month: m.month,
+                                  });
+                                  setPeriodOpen(false);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 font-mono text-[12px] font-medium transition-colors ${
+                                  active
+                                    ? "bg-zinc-950 text-white"
+                                    : "text-zinc-700 hover:bg-zinc-100"
+                                }`}
+                              >
+                                <span>{m.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
@@ -335,29 +441,53 @@ export function TopNavbar({
         className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 lg:hidden"
       >
         <div className="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-950/92 p-1.5 shadow-[0_12px_36px_rgba(9,9,11,0.34)] backdrop-blur-xl">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeSection === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-label={item.label}
-                title={item.label}
-                onClick={() => handleSelect(item.id)}
-                className={`flex h-11 w-11 items-center justify-center rounded-full transition-all duration-200 active:scale-95 ${
-                  isActive
-                    ? "bg-white text-zinc-950 shadow-sm"
-                    : "text-zinc-400 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Icon
-                  className="h-5 w-5"
-                  strokeWidth={isActive ? 2.2 : 1.75}
-                />
-              </button>
-            );
-          })}
+          {mode === "finance"
+            ? FINANCE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={item.label}
+                    title={item.label}
+                    onClick={() => handleSelectFinance(item.id)}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full transition-all duration-200 active:scale-95 ${
+                      isActive
+                        ? "bg-white text-zinc-950 shadow-sm"
+                        : "text-zinc-400 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon
+                      className="h-5 w-5"
+                      strokeWidth={isActive ? 2.2 : 1.75}
+                    />
+                  </button>
+                );
+              })
+            : WORKSPACE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = workspaceSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={item.label}
+                    title={item.label}
+                    onClick={() => handleSelectWorkspace(item.id)}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full transition-all duration-200 active:scale-95 ${
+                      isActive
+                        ? "bg-white text-zinc-950 shadow-sm"
+                        : "text-zinc-400 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon
+                      className="h-5 w-5"
+                      strokeWidth={isActive ? 2.2 : 1.75}
+                    />
+                  </button>
+                );
+              })}
         </div>
       </nav>
 
@@ -392,7 +522,7 @@ export function TopNavbar({
 
             <div className="max-h-80 overflow-y-auto p-2">
               <div className="px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase">
-                Pages
+                Finance
               </div>
               {matchedNav.map((item) => {
                 const Icon = item.icon;
@@ -400,7 +530,37 @@ export function TopNavbar({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => handleSelect(item.id)}
+                    onClick={() => handleSelectFinance(item.id)}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-zinc-100"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-zinc-900">
+                          {item.label}
+                        </div>
+                        <div className="text-[12px] text-zinc-500">
+                          {item.description}
+                        </div>
+                      </div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-zinc-400" />
+                  </button>
+                );
+              })}
+
+              <div className="mt-2 px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-zinc-400 uppercase">
+                Workspace
+              </div>
+              {WORKSPACE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectWorkspace(item.id)}
                     className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-zinc-100"
                   >
                     <div className="flex items-center gap-3">
@@ -430,7 +590,7 @@ export function TopNavbar({
                     <button
                       key={inv.id}
                       type="button"
-                      onClick={() => handleSelect("income")}
+                      onClick={() => handleSelectFinance("income")}
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-zinc-100"
                     >
                       <div>

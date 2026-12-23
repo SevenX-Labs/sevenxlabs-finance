@@ -1,6 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
 import {
   computeAgingBuckets,
   computeMonthlyBurnRate,
@@ -16,21 +18,63 @@ import type {
   OutflowSummary,
   PeriodFilter,
 } from "@/types/finance";
+import type { AppMode, WorkspaceSectionId } from "@/types/workspace";
 import { TopNavbar } from "@/components/layout/top-navbar";
 import { Header } from "@/components/layout/header";
 import { KpiGrid } from "@/components/dashboard/kpi-grid";
-import { CashFlowChart } from "@/components/dashboard/cash-flow-chart";
 import { OutflowsBreakdown } from "@/components/dashboard/outflows-breakdown";
 import { CashRunwayGauge } from "@/components/dashboard/cash-runway-gauge";
 import { ClientConcentration } from "@/components/dashboard/client-concentration";
 import { ArAgingBuckets } from "@/components/dashboard/ar-aging-buckets";
 import { FinancialInsights } from "@/components/dashboard/financial-insights";
 import { InvoicesTable } from "@/components/dashboard/invoices-table";
-import { IncomeInvoices } from "@/components/pages/income-invoices";
-import { ExpensesDrawings } from "@/components/pages/expenses-drawings";
-import { ReceivablesAging } from "@/components/pages/receivables-aging";
-import { ClientsPage } from "@/components/pages/clients-page";
-import { PLReports } from "@/components/pages/pl-reports";
+
+const TabSkeleton = () => (
+  <div className="space-y-4">
+    <div className="h-12 w-56 animate-pulse rounded-2xl bg-zinc-200/70" />
+    <div className="h-72 animate-pulse rounded-2xl border border-zinc-200/60 bg-white" />
+  </div>
+);
+
+const CashFlowChart = dynamic(
+  () =>
+    import("@/components/dashboard/cash-flow-chart").then(
+      (m) => m.CashFlowChart
+    ),
+  { loading: () => <div className="h-80 animate-pulse rounded-2xl bg-white" /> }
+);
+const IncomeInvoices = dynamic(
+  () =>
+    import("@/components/pages/income-invoices").then((m) => m.IncomeInvoices),
+  { loading: TabSkeleton }
+);
+const ExpensesDrawings = dynamic(
+  () =>
+    import("@/components/pages/expenses-drawings").then(
+      (m) => m.ExpensesDrawings
+    ),
+  { loading: TabSkeleton }
+);
+const ReceivablesAging = dynamic(
+  () =>
+    import("@/components/pages/receivables-aging").then(
+      (m) => m.ReceivablesAging
+    ),
+  { loading: TabSkeleton }
+);
+const ClientsPage = dynamic(
+  () => import("@/components/pages/clients-page").then((m) => m.ClientsPage),
+  { loading: TabSkeleton }
+);
+const PLReports = dynamic(
+  () => import("@/components/pages/pl-reports").then((m) => m.PLReports),
+  { loading: TabSkeleton }
+);
+const WorkspaceHub = dynamic(
+  () =>
+    import("@/components/workspace/workspace-hub").then((m) => m.WorkspaceHub),
+  { loading: TabSkeleton }
+);
 
 const CLIENT_SHADES = ["#09090B", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"];
 const MONTH_SHORT = [
@@ -60,13 +104,74 @@ function matchesPeriod(isoDate: string | undefined, period: PeriodFilter): boole
 }
 
 export function DashboardShell() {
+  const [mode, setMode] = useState<AppMode>("finance");
   const [activeSection, setActiveSection] = useState<NavSectionId>("overview");
+  const [workspaceSection, setWorkspaceSection] =
+    useState<WorkspaceSectionId>("collections");
   const [period, setPeriod] = useState<PeriodFilter>({ mode: "all" });
   const [allInvoices, setAllInvoices] = useState<Invoice[]>([]);
   const [allExpenseEntries, setAllExpenseEntries] = useState<ExpenseEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+
+  // Global keyboard shortcuts (Ctrl/Cmd+1-6 Finance, Ctrl/Cmd+Shift+1-5 Workspace, ? Help)
+  useEffect(() => {
+    const financeTabs: NavSectionId[] = [
+      "overview",
+      "income",
+      "expenses",
+      "receivables",
+      "clients",
+      "reports",
+    ];
+    const workspaceTabs: WorkspaceSectionId[] = [
+      "collections",
+      "tasks",
+      "notes",
+      "links",
+      "vault",
+    ];
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (e.key === "?" && !isInput) {
+        e.preventDefault();
+        setShowShortcuts((prev) => !prev);
+        return;
+      }
+      if (e.key === "Escape") {
+        setShowShortcuts(false);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey) {
+        const idx = parseInt(e.key, 10) - 1;
+        if (idx >= 0 && idx < workspaceTabs.length) {
+          e.preventDefault();
+          setMode("workspace");
+          setWorkspaceSection(workspaceTabs[idx]);
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey) {
+        const idx = parseInt(e.key, 10) - 1;
+        if (idx >= 0 && idx < financeTabs.length) {
+          e.preventDefault();
+          setMode("finance");
+          setActiveSection(financeTabs[idx]);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -471,6 +576,21 @@ export function DashboardShell() {
   };
 
   const renderContent = () => {
+    if (mode === "workspace") {
+      return (
+        <WorkspaceHub
+          activeSection={workspaceSection}
+          onSelectSection={setWorkspaceSection}
+          onShowToast={showToast}
+          onBillTask={(client, description) => {
+            setMode("finance");
+            setActiveSection("income");
+            showToast(`Ready to bill ${client}: "${description}"`);
+          }}
+        />
+      );
+    }
+
     if (loading) {
       return (
         <div className="space-y-5">
@@ -584,8 +704,12 @@ export function DashboardShell() {
   return (
     <div className="flex min-h-screen flex-col text-[#09090B]">
       <TopNavbar
+        mode={mode}
+        onChangeMode={setMode}
         activeSection={activeSection}
         onSelectSection={setActiveSection}
+        workspaceSection={workspaceSection}
+        onSelectWorkspaceSection={setWorkspaceSection}
         invoices={allInvoices}
         period={period}
         onChangePeriod={setPeriod}
@@ -599,8 +723,52 @@ export function DashboardShell() {
       </main>
 
       {toast && (
-        <div className="animate-fade-in fixed right-5 bottom-20 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl sm:bottom-5">
+        <div className="animate-fade-in fixed right-4 bottom-20 z-50 rounded-full bg-zinc-950 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl lg:right-5 lg:bottom-5">
           {toast}
+        </div>
+      )}
+
+      {showShortcuts && (
+        <div
+          className="animate-overlay-in fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-xs"
+          onClick={() => setShowShortcuts(false)}
+        >
+          <div
+            className="animate-scale-in w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h2 className="text-[16px] font-bold text-zinc-950">
+                Keyboard Shortcuts
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowShortcuts(false)}
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2.5 text-[13px]">
+              {[
+                { key: "Ctrl / ⌘ + K", desc: "Global search & quick jump" },
+                { key: "Ctrl / ⌘ + 1–6", desc: "Switch Finance tabs" },
+                { key: "Ctrl / ⌘ + Shift + 1–5", desc: "Switch Workspace tabs" },
+                { key: "?", desc: "Toggle this shortcuts guide" },
+                { key: "Esc", desc: "Close open dialogs" },
+              ].map((row) => (
+                <div
+                  key={row.key}
+                  className="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-2"
+                >
+                  <span className="text-zinc-600">{row.desc}</span>
+                  <kbd className="rounded-md border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-800">
+                    {row.key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

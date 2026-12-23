@@ -1,8 +1,10 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 
+const SCHEMA_CACHE_KEY = "prisma_vault_v1";
+
 const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
+  [SCHEMA_CACHE_KEY]: PrismaClient | undefined;
 };
 
 function createPrismaClient(): PrismaClient {
@@ -15,8 +17,9 @@ function createPrismaClient(): PrismaClient {
   return new PrismaClient({ adapter });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+export const prisma =
+  globalForPrisma[SCHEMA_CACHE_KEY] ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+  globalForPrisma[SCHEMA_CACHE_KEY] = prisma;
 }
