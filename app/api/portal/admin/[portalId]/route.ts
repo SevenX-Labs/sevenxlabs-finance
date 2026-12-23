@@ -67,16 +67,18 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
 
 export const DELETE = adminRoute(async (portal, _request, auth) => {
   const where = { portalId: portal.id };
-  const [requests, deliverables, submissions] = await Promise.all([
+  const [requests, deliverables, submissions, files] = await Promise.all([
     prisma.portalTaskRequest.findMany({ where, select: { attachmentPath: true } }),
     prisma.portalDeliverable.findMany({ where, select: { filePath: true } }),
     prisma.portalPaymentSubmission.findMany({ where, select: { screenshotPath: true } }),
+    prisma.portalFile.findMany({ where, select: { filePath: true } }),
   ]);
   await prisma.portal.delete({ where: { id: portal.id } });
   await removeFiles([
     ...requests.map((r) => r.attachmentPath),
     ...deliverables.map((d) => d.filePath),
     ...submissions.map((s) => s.screenshotPath),
+    ...files.map((f) => f.filePath),
   ]);
   await logAudit(auth.userId, "portal.deleted", { slug: portal.slug });
   return reply({ ok: true });

@@ -1,4 +1,4 @@
-import { cleanText, LIMITS, pick, REQUEST_PRIORITIES } from "@/lib/portal";
+import { cleanText, LIMITS, pick, REQUEST_PRIORITIES, REQUEST_TYPE_IDS } from "@/lib/portal";
 import {
   clientRoute,
   fail,
@@ -27,9 +27,11 @@ export const POST = clientRoute(["allowTaskRequests"], async (portal, request) =
     : null;
   if (file === undefined) return fail(400, "That file could not be used. Try another one.");
 
+  const type = pick(REQUEST_TYPE_IDS, body.type) ?? "other";
   const { id } = await prisma.portalTaskRequest.create({
     data: {
       portalId: portal.id,
+      type,
       title,
       description: cleanText(body.description, LIMITS.description),
       priority: pick(REQUEST_PRIORITIES, body.priority) ?? "normal",
@@ -37,6 +39,10 @@ export const POST = clientRoute(["allowTaskRequests"], async (portal, request) =
       attachmentName: file?.name,
     },
   });
-  await logPortalActivity(portal.id, "submitted_task", { title });
+  await logPortalActivity(
+    portal.id,
+    type === "other" ? "submitted_task" : `submitted_task_${type}`,
+    { title }
+  );
   return reply({ id }, 201);
 });

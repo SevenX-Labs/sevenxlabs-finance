@@ -4,6 +4,16 @@ export const PROJECT_STATUSES = ["active", "on_hold", "completed"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export const REQUEST_PRIORITIES = ["low", "normal", "high"] as const;
 export type RequestPriority = (typeof REQUEST_PRIORITIES)[number];
+/** What kind of request it is, and the tag its task gets on the board. */
+export const REQUEST_TYPES = {
+  bug: { icon: "🐛", label: "Bug", plural: "Bugs", tag: "Bug" },
+  feature: { icon: "✨", label: "Feature", plural: "Features", tag: "Feature Request" },
+  change: { icon: "✏️", label: "Change", plural: "Changes", tag: "Change Request" },
+  other: { icon: "📌", label: "Other", plural: "Other", tag: "Client Request" },
+} as const;
+export type RequestType = keyof typeof REQUEST_TYPES;
+export const REQUEST_TYPE_IDS = Object.keys(REQUEST_TYPES) as RequestType[];
+export const requestType = (type: string) => REQUEST_TYPES[pick(REQUEST_TYPE_IDS, type) ?? "other"];
 export const MILESTONE_STATUSES = ["done", "in_progress", "upcoming"] as const;
 export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
 export const PAYMENT_METHODS = ["upi", "bank_transfer", "other"] as const;
@@ -15,8 +25,9 @@ export const PORTAL_PERMISSIONS = {
   showPayments: "Show payments",
   showPayButton: "Show pay button",
   showDeliverables: "Show deliverables",
-  showFiles: "Show file downloads",
+  showFiles: "Show files and downloads",
   showMilestones: "Show milestones",
+  showTasks: "Show your board's task titles and status",
   allowTaskRequests: "Allow task requests",
   allowFeedback: "Allow feedback",
   allowMessages: "Allow messages",
@@ -28,6 +39,7 @@ export const LIMITS = {
   description: 4000,
   message: 4000,
   reason: 1000,
+  note: 200,
   welcome: 300,
 } as const;
 
@@ -35,6 +47,8 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const IMAGE_ACCEPT = ".png,.jpg,.jpeg,.webp";
 export const FILE_ACCEPT = `${IMAGE_ACCEPT},.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx`;
+/** The Files section also takes archives. */
+export const SHARED_FILE_ACCEPT = `${FILE_ACCEPT},.zip`;
 
 // ─── What the client's browser receives ──────────────────────────────────────
 
@@ -68,11 +82,14 @@ export interface PortalData {
     next: PortalPayment | null;
     items: PortalPayment[];
   } | null;
+  /** The team's own tasks, without those made from a request listed below. */
+  tasks: { id: string; title: string; status: string; date: string }[] | null;
   requests:
     | {
         id: string;
+        type: string;
         title: string;
-        priority: string;
+        description: string;
         status: string;
         declineReason: string;
         createdAt: string;
@@ -88,12 +105,22 @@ export interface PortalData {
         createdAt: string;
       }[]
     | null;
+  files: SharedFile[] | null;
   milestones:
     | { id: string; title: string; status: string; dueDate: string | null }[]
     | null;
   messages:
     | { id: string; sender: string; message: string; createdAt: string }[]
     | null;
+}
+
+export interface SharedFile {
+  id: string;
+  uploadedBy: string;
+  fileName: string;
+  fileSize: number;
+  note: string;
+  createdAt: string;
 }
 
 export interface PaymentDetails {
@@ -149,6 +176,10 @@ export function pick<T extends string>(
 
 // ─── Links and formatting ────────────────────────────────────────────────────
 
+/** The portal's pages, in menu order. They share one URL: &tab=payments */
+export const PORTAL_TABS = ["dashboard", "payments", "tasks", "files", "messages"] as const;
+export type PortalTab = (typeof PORTAL_TABS)[number];
+
 /** The key is what grants access. The slug is there to be readable. */
 export function portalPath(slug: string, token: string): string {
   return `/portal/${slug}?key=${token}`;
@@ -164,6 +195,12 @@ export function formatMoney(amount: number, currency = "INR"): string {
   } catch {
     return `${currency} ${amount}`; // not an ISO currency code
   }
+}
+
+export function formatBytes(bytes: number): string {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 const IST = "Asia/Kolkata";
@@ -214,6 +251,10 @@ export type PortalAction =
   | "viewed_portal"
   | "viewed_payment_details"
   | "submitted_task"
+  | "submitted_task_bug"
+  | "submitted_task_feature"
+  | "submitted_task_change"
+  | "uploaded_file"
   | "submitted_payment"
   | "sent_message"
   | "approved_deliverable"
@@ -223,6 +264,10 @@ export type PortalAction =
 /** Worth telling the admin about, and the management tab that deals with it. */
 export const NOTIFY_ACTIONS: Partial<Record<PortalAction, string>> = {
   submitted_task: "requests",
+  submitted_task_bug: "requests",
+  submitted_task_feature: "requests",
+  submitted_task_change: "requests",
+  uploaded_file: "files",
   submitted_payment: "payments",
   sent_message: "messages",
   approved_deliverable: "deliverables",
@@ -239,6 +284,14 @@ export function describeActivity(action: string, details: unknown): string {
       return "Opened payment details";
     case "submitted_task":
       return `Submitted task${title}`;
+    case "submitted_task_bug":
+      return `Reported a bug${title}`;
+    case "submitted_task_feature":
+      return `Requested a feature${title}`;
+    case "submitted_task_change":
+      return `Requested a change${title}`;
+    case "uploaded_file":
+      return `Uploaded a file${title}`;
     case "submitted_payment":
       return `Submitted payment confirmation (${formatMoney(d.amount ?? 0, d.currency)})`;
     case "sent_message":

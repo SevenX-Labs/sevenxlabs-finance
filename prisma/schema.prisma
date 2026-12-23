@@ -307,6 +307,8 @@ model Portal {
   showDeliverables  Boolean @default(true) @map("show_deliverables")
   showMilestones    Boolean @default(true) @map("show_milestones")
   showFiles         Boolean @default(true) @map("show_files")
+  // Off by default: task titles are written for the team, not the client
+  showTasks         Boolean @default(false) @map("show_tasks")
   allowTaskRequests Boolean @default(true) @map("allow_task_requests")
   allowFeedback     Boolean @default(true) @map("allow_feedback")
   allowMessages     Boolean @default(true) @map("allow_messages")
@@ -323,6 +325,7 @@ model Portal {
   milestones   PortalMilestone[]
   activity     PortalActivity[]
   submissions  PortalPaymentSubmission[]
+  files        PortalFile[]
 
   @@map("portal_tokens")
 }
@@ -345,6 +348,7 @@ model PaymentInfo {
 model PortalTaskRequest {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   portalId       String   @map("portal_id") @db.Uuid
+  type           String   @default("other")
   title          String
   description    String   @default("")
   priority       String   @default("normal")
@@ -361,6 +365,23 @@ model PortalTaskRequest {
 
   @@index([portalId, createdAt(sort: Desc)])
   @@map("portal_task_requests")
+}
+
+// Files shared on their own, in either direction.
+model PortalFile {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portalId   String   @map("portal_id") @db.Uuid
+  uploadedBy String   @map("uploaded_by")
+  fileName   String   @map("file_name")
+  filePath   String   @unique @map("file_path")
+  fileSize   Int      @map("file_size")
+  note       String   @default("")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portal Portal @relation(fields: [portalId], references: [id], onDelete: Cascade)
+
+  @@index([portalId, createdAt(sort: Desc)])
+  @@map("portal_files")
 }
 
 model PortalDeliverable {

@@ -9,9 +9,16 @@ export const POST = clientRoute([], async (portal, request) => {
       ? "tasks"
       : body.folder === "payments" && portal.showPayments && portal.showPayButton
         ? "payments"
-        : null;
+        : body.folder === "files" && portal.showFiles
+          ? "files"
+          : null;
   if (!folder) return fail(403, "Uploads are turned off for your portal.");
-  if (!(await withinRateLimit(`${portal.id}:upload`, 5))) return tooMany();
+  // Counted apart, so sharing files never blocks a payment screenshot
+  const allowed =
+    folder === "files"
+      ? await withinRateLimit(`${portal.id}:files`, 20)
+      : await withinRateLimit(`${portal.id}:upload`, 5);
+  if (!allowed) return tooMany();
   const upload = await createUpload(portal, folder, body);
   return "error" in upload ? fail(400, upload.error) : reply(upload);
 });

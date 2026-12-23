@@ -46,81 +46,90 @@ export function PaymentSection({
     void send(`${base}/activity`, "POST", { action: "viewed_payment_details" });
   };
 
-  return (
-    <Section title="Payments">
-      {retainer && (
-        <p className="-mt-2 mb-4 text-[#666666]">
-          Retainer: {formatMoney(retainer.amount, retainer.currency)} / {retainer.cycle}
+  const upcoming = items.filter((p) => p.status !== "paid");
+  const previous = items.filter((p) => p.status === "paid");
+
+  const row = (p: PortalPayment) => (
+    <li key={p.id} className="py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{formatMonth(p.dueDate)}</p>
+          <p className="text-[12px] text-[#666666]">
+            {p.status === "paid"
+              ? `Paid ${formatDay(p.paidDate ?? p.dueDate)}`
+              : `Due ${formatDay(p.dueDate)}`}
+            {p.invoiceNumber && ` · ${p.invoiceNumber}`}
+          </p>
+        </div>
+        <span className="font-semibold tabular-nums">{formatMoney(p.amount, p.currency)}</span>
+        <StatusBadge status={isVerifying(p) ? "verifying" : p.status} />
+      </div>
+      {isVerifying(p) && (
+        <p className="mt-1.5 text-[12px] text-blue-700">
+          Payment confirmation submitted. We&apos;ll verify and update shortly.
         </p>
       )}
-      {items.length === 0 ? (
-        <Empty>No payments yet.</Empty>
-      ) : (
-        <ul className="divide-y divide-gray-200 border-y border-gray-200">
-          {items.map((p) => (
-            <li key={p.id} className="py-3">
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{formatMonth(p.dueDate)}</p>
-                  <p className="text-[12px] text-[#666666]">
-                    {p.status === "paid"
-                      ? `Paid ${formatDay(p.paidDate ?? p.dueDate)}`
-                      : `Due ${formatDay(p.dueDate)}`}
-                    {p.invoiceNumber && ` · ${p.invoiceNumber}`}
-                  </p>
-                </div>
-                <span className="font-semibold tabular-nums">
-                  {formatMoney(p.amount, p.currency)}
-                </span>
-                <StatusBadge status={isVerifying(p) ? "verifying" : p.status} />
-              </div>
-              {isVerifying(p) && (
-                <p className="mt-1.5 text-[12px] text-blue-700">
-                  Payment confirmation submitted. We&apos;ll verify and update shortly.
-                </p>
-              )}
-              {canPay(p) && p.submission?.status === "rejected" && (
-                <p className="mt-1.5 text-[12px] break-words text-red-700">
-                  Payment not verified: {p.submission.rejectionReason}. Please try again.
-                </p>
-              )}
-              {payable(p) && p.id !== next?.id && (
-                <button type="button" onClick={() => open(p)} className={`${SECONDARY} mt-2`}>
-                  Pay {formatMonth(p.dueDate)}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+      {canPay(p) && p.submission?.status === "rejected" && (
+        <p className="mt-1.5 text-[12px] break-words text-red-700">
+          Payment not verified: {p.submission.rejectionReason}. Please try again.
+        </p>
       )}
-
-      {items.length > 0 && (
-        <dl className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-lg bg-gray-50 p-3">
-            <dt className="text-[12px] text-[#666666]">Paid this quarter</dt>
-            <dd className="mt-0.5 font-semibold">{formatMoney(payments.paidThisQuarter, currency)}</dd>
-          </div>
-          <div className="rounded-lg bg-gray-50 p-3">
-            <dt className="text-[12px] text-[#666666]">Pending</dt>
-            <dd className="mt-0.5 font-semibold">{formatMoney(payments.outstanding, currency)}</dd>
-          </div>
-        </dl>
+      {payable(p) && p.id !== next?.id && (
+        <button type="button" onClick={() => open(p)} className={`${SECONDARY} mt-2`}>
+          Pay {formatMonth(p.dueDate)}
+        </button>
       )}
+    </li>
+  );
 
-      {next && (
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            Next payment:{" "}
-            <strong className="font-semibold">{formatMoney(next.amount, next.currency)}</strong>,{" "}
-            {formatDay(next.dueDate)} ({dueLabel(next.daysLeft)})
-          </p>
-          {payable(next) && (
+  return (
+    <>
+      <Section>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[#666666]">Next payment</p>
+            {next ? (
+              <>
+                <p className="mt-1 text-[28px] leading-tight font-semibold tabular-nums">
+                  {formatMoney(next.amount, next.currency)}
+                </p>
+                <p className={`mt-1 ${next.daysLeft < 0 ? "text-red-600" : "text-[#666666]"}`}>
+                  {formatDay(next.dueDate)} · {dueLabel(next.daysLeft)}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-[16px] font-medium">No payment due right now.</p>
+            )}
+          </div>
+          {next && payable(next) && (
             <button type="button" onClick={() => open(next)} className={PRIMARY}>
               Pay Now →
             </button>
           )}
         </div>
+        <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-gray-200 pt-4 sm:grid-cols-3">
+          <Figure label="Pending" value={formatMoney(payments.outstanding, currency)} />
+          <Figure label="Paid this quarter" value={formatMoney(payments.paidThisQuarter, currency)} />
+          {retainer && (
+            <Figure
+              label="Retainer"
+              value={`${formatMoney(retainer.amount, retainer.currency)} / ${retainer.cycle}`}
+            />
+          )}
+        </dl>
+      </Section>
+      {upcoming.length > 0 && (
+        <Section title="To pay">
+          <ul className="divide-y divide-gray-200">{upcoming.map(row)}</ul>
+        </Section>
       )}
+      <Section title="Previous payments">
+        {previous.length === 0 ? (
+          <Empty>No payments yet.</Empty>
+        ) : (
+          <ul className="divide-y divide-gray-200">{previous.map(row)}</ul>
+        )}
+      </Section>
 
       {paying && details && (
         <PayNowModal
@@ -131,6 +140,15 @@ export function PaymentSection({
           onClose={() => setPaying(null)}
         />
       )}
-    </Section>
+    </>
+  );
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-[12px] text-[#666666]">{label}</dt>
+      <dd className="mt-0.5 font-semibold tabular-nums">{value}</dd>
+    </div>
   );
 }

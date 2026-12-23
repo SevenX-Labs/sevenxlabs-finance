@@ -767,7 +767,7 @@ export function DashboardShell() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <main className="flex-1 overflow-x-hidden px-4 pt-5 pb-24 sm:px-6 sm:pt-7 lg:px-8 lg:pb-8">
+      <main className="flex-1 overflow-x-hidden px-4 pt-5 pb-24 sm:px-6 sm:pt-7 lg:px-8 xl:pb-8">
         {/* Remount on currency change so memoised amounts are reformatted */}
         <div key={settings.currency} className="mx-auto max-w-[1360px] space-y-5">
           {renderContent()}

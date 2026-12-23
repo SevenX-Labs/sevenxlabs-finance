@@ -17,6 +17,8 @@ const STATUS = {
   pending_review: ["Pending review", AMBER],
   accepted: ["Accepted", BLUE],
   in_progress: ["In progress", BLUE],
+  todo: ["Planned", GRAY],
+  review: ["In review", BLUE],
   done: ["Done", GREEN],
   declined: ["Declined", RED],
   approved: ["Approved", GREEN],

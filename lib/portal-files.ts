@@ -1,7 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Portal } from "@/lib/generated/prisma/client";
-import { cleanText, MAX_FILE_BYTES, MAX_SCREENSHOT_BYTES } from "@/lib/portal";
+import { cleanText, LIMITS, MAX_FILE_BYTES, MAX_SCREENSHOT_BYTES } from "@/lib/portal";
+import { isUuid } from "@/lib/portal-auth";
+import { isUniqueViolation } from "@/lib/portal-admin";
+import { prisma } from "@/lib/prisma";
 import { getAdminSupabase } from "@/lib/supabase/server";
 
 /**
@@ -12,13 +15,13 @@ import { getAdminSupabase } from "@/lib/supabase/server";
 const BUCKET = "portal-attachments";
 const SIGNED_URL_SECONDS = 7 * 24 * 60 * 60;
 
-export type UploadFolder = "tasks" | "payments" | "deliverables";
+export type UploadFolder = "tasks" | "payments" | "deliverables" | "files";
 
 const OFFICE = "application/vnd.openxmlformats-officedocument";
 const ZIP = "504b0304";
 const OLE = "d0cf11e0a1b11ae1";
 /** Extension → content type and the file's first bytes, in hex. */
-const TYPES: Record<string, { mime: string; magic: RegExp; image?: true }> = {
+const TYPES: Record<string, { mime: string; magic: RegExp; image?: true; shared?: true }> = {
   png: { mime: "image/png", magic: /^89504e470d0a1a0a/, image: true },
   jpg: { mime: "image/jpeg", magic: /^ffd8ff/, image: true },
   jpeg: { mime: "image/jpeg", magic: /^ffd8ff/, image: true },
@@ -30,6 +33,7 @@ const TYPES: Record<string, { mime: string; magic: RegExp; image?: true }> = {
   docx: { mime: `${OFFICE}.wordprocessingml.document`, magic: new RegExp(`^${ZIP}`) },
   xlsx: { mime: `${OFFICE}.spreadsheetml.sheet`, magic: new RegExp(`^${ZIP}`) },
   pptx: { mime: `${OFFICE}.presentationml.presentation`, magic: new RegExp(`^${ZIP}`) },
+  zip: { mime: "application/zip", magic: new RegExp(`^${ZIP}`), shared: true },
 };
 
 const bucket = () => getAdminSupabase()?.storage.from(BUCKET) ?? null;
@@ -43,7 +47,9 @@ const maxBytes = (folder: UploadFolder) =>
 function typeFor(folder: UploadFolder, fileName: string) {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
   const type = Object.hasOwn(TYPES, ext) ? TYPES[ext] : null;
-  return type && (folder !== "payments" || type.image) ? { ext, ...type } : null;
+  if (!type || (folder === "payments" && !type.image)) return null;
+  if (folder !== "files" && type.shared) return null;
+  return { ext, ...type };
 }
 
 export async function createUpload(
@@ -59,7 +65,7 @@ export async function createUpload(
       error:
         folder === "payments"
           ? "Please choose a PNG, JPG or WebP image."
-          : "Please choose an image, PDF or Office document.",
+          : `Please choose an image, PDF${folder === "files" ? ", zip" : ""} or Office document.`,
     };
   }
   const size = Number(body.size);
@@ -80,7 +86,7 @@ export async function acceptUpload(
   portal: Portal,
   folder: UploadFolder,
   value: unknown
-): Promise<{ path: string; name: string } | undefined> {
+): Promise<{ path: string; name: string; size: number } | undefined> {
   const storage = bucket();
   const { path, name } = (value ?? {}) as { path?: unknown; name?: unknown };
   if (!storage || typeof path !== "string") return undefined;
@@ -106,7 +112,7 @@ export async function acceptUpload(
     return undefined;
   }
   const label = cleanText(name, 200).replace(/[\\/"]/g, "_");
-  return { path, name: label || `file.${type.ext}` };
+  return { path, name: label || `file.${type.ext}`, size: total };
 }
 
 /** Redirects to a signed URL. With `downloadAs` the browser saves the file. */
@@ -131,4 +137,44 @@ export async function removeFiles(paths: (string | null)[]): Promise<void> {
   if (list.length === 0) return;
   const { error } = (await bucket()?.remove(list)) ?? {};
   if (error) console.error("Portal file cleanup failed:", error);
+}
+
+/** Adds an uploaded file to the Files section. Null when it cannot be used. */
+export async function addSharedFile(
+  portal: Portal,
+  uploadedBy: "client" | "admin",
+  body: Record<string, unknown>
+): Promise<{ id: string; fileName: string } | null> {
+  const file = await acceptUpload(portal, "files", body.attachment);
+  if (!file) return null;
+  try {
+    return await prisma.portalFile.create({
+      data: {
+        portalId: portal.id,
+        uploadedBy,
+        fileName: file.name,
+        filePath: file.path,
+        fileSize: file.size,
+        note: cleanText(body.note, LIMITS.note),
+      },
+      select: { id: true, fileName: true },
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return null; // the same upload, sent twice
+    throw error;
+  }
+}
+
+export async function deleteSharedFile(
+  portal: Portal,
+  id: unknown,
+  uploadedBy?: "client"
+): Promise<boolean> {
+  if (!isUuid(id)) return false;
+  const where = { id, portalId: portal.id, uploadedBy };
+  const row = await prisma.portalFile.findFirst({ where });
+  if (!row) return false;
+  const { count } = await prisma.portalFile.deleteMany({ where });
+  if (count) await removeFiles([row.filePath]);
+  return count > 0;
 }

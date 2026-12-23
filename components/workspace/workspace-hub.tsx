@@ -1,5 +1,6 @@
 "use client";
 
+import { requestType } from "@/lib/portal";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -1013,7 +1014,7 @@ export function WorkspaceHub({
                           }`}
                         >
                           {task.title}
-                          {task.clientRequest !== undefined && <ClientRequestTag />}
+                          {task.clientRequest && <ClientRequestTag type={task.clientRequest.type} />}
                         </div>
                         {task.dueDate ? (
                           <div className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-zinc-500">
@@ -1717,7 +1718,7 @@ export function WorkspaceHub({
                                   }`}
                                 >
                                   {task.title}
-                                  {task.clientRequest !== undefined && <ClientRequestTag />}
+                                  {task.clientRequest && <ClientRequestTag type={task.clientRequest.type} />}
                                 </button>
                                 <div className="flex shrink-0 items-center gap-0.5">
                                   <button
@@ -1884,7 +1885,7 @@ export function WorkspaceHub({
                             }`}
                           >
                             {task.title}
-                            {task.clientRequest !== undefined && <ClientRequestTag />}
+                            {task.clientRequest && <ClientRequestTag type={task.clientRequest.type} />}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-zinc-500">
                             <span className="inline-flex items-center gap-1">
@@ -2272,10 +2273,11 @@ export function WorkspaceHub({
   );
 }
 
-function ClientRequestTag() {
+function ClientRequestTag({ type }: { type: string }) {
+  const { icon, tag } = requestType(type);
   return (
     <span className="mx-1.5 inline-block rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10.5px] font-semibold text-blue-700">
-      Client Request
+      {icon} {tag}
     </span>
   );
 }
@@ -2412,11 +2414,13 @@ function TaskDetailModal({
             >
               {task.title}
             </p>
-            {task.clientRequest !== undefined && (
+            {task.clientRequest && (
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-[13px] text-zinc-700">
-                <ClientRequestTag />
-                {task.clientRequest && (
-                  <p className="mt-2 break-words whitespace-pre-wrap">{task.clientRequest}</p>
+                <ClientRequestTag type={task.clientRequest.type} />
+                {task.clientRequest.description && (
+                  <p className="mt-2 break-words whitespace-pre-wrap">
+                    {task.clientRequest.description}
+                  </p>
                 )}
               </div>
             )}

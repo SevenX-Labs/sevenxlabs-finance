@@ -6,17 +6,28 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { send } from "@/lib/portal-client";
 
-/** This client's API address, which includes their token. */
-const PortalContext = createContext("");
-export const usePortalBase = () => useContext(PortalContext);
+/** This client's API address and page address. Both include their token. */
+const PortalContext = createContext({ base: "", home: "" });
+export const usePortalBase = () => useContext(PortalContext).base;
+export const usePortalHome = () => useContext(PortalContext).home;
 
-export function PortalProvider({ base, children }: { base: string; children: ReactNode }) {
+export function PortalProvider({
+  base,
+  home,
+  children,
+}: {
+  base: string;
+  home: string;
+  children: ReactNode;
+}) {
   const router = useRouter();
+  const value = useMemo(() => ({ base, home }), [base, home]);
 
   // Logged from the browser: link previews and prefetches are not visits
   useEffect(() => {
@@ -32,7 +43,7 @@ export function PortalProvider({ base, children }: { base: string; children: Rea
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [router]);
 
-  return <PortalContext value={base}>{children}</PortalContext>;
+  return <PortalContext value={value}>{children}</PortalContext>;
 }
 
 /** Runs one action at a time, then reloads the page's data. */

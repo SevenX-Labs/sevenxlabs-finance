@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import { ActivityList, ClientActivityLog } from "@/components/portal/client-activity-log";
 import { ClientDeliverables } from "@/components/portal/client-deliverables";
+import { ClientFiles } from "@/components/portal/client-files";
 import { ClientMessages } from "@/components/portal/client-messages";
 import { ClientMilestones } from "@/components/portal/client-milestones";
 import { ClientPayments } from "@/components/portal/client-payments";
@@ -27,6 +28,7 @@ const VIEWS = [
   { id: "payments", label: "Payments", count: "pendingPayments" },
   { id: "messages", label: "Messages", count: "unreadMessages" },
   { id: "deliverables", label: "Deliverables" },
+  { id: "files", label: "Files" },
   { id: "milestones", label: "Milestones" },
   { id: "activity", label: "Activity" },
   { id: "settings", label: "Settings" },
@@ -101,6 +103,7 @@ export function PortalManager({
         {view === "payments" && <ClientPayments {...tab} />}
         {view === "messages" && <ClientMessages {...tab} />}
         {view === "deliverables" && <ClientDeliverables {...tab} />}
+        {view === "files" && <ClientFiles {...tab} />}
         {view === "milestones" && <ClientMilestones {...tab} />}
         {view === "activity" && <ClientActivityLog portal={portal} />}
         {view === "settings" && <PortalSettings {...tab} onDeleted={onBack} />}

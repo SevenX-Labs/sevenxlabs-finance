@@ -142,7 +142,7 @@ export async function GET() {
     const clientRequests = prisma.portalTaskRequest
       .findMany({
         where: { linkedTaskId: { not: null } },
-        select: { linkedTaskId: true, description: true },
+        select: { linkedTaskId: true, type: true, description: true },
       })
       .catch(() => []);
     const collections = await prisma.collection.findMany({
@@ -173,7 +173,7 @@ export async function GET() {
     // Usernames and notes are part of the vault: withhold them while it is locked
     const vaultOpen = await isVaultUnlocked(auth.sessionId);
     const requestByTask = new Map(
-      (await clientRequests).map((r) => [r.linkedTaskId, r.description])
+      (await clientRequests).map(({ linkedTaskId, ...r }) => [linkedTaskId, r])
     );
     return NextResponse.json(
       collections.map((c) => {

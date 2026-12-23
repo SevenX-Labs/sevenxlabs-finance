@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS "portal_tokens" (
     CONSTRAINT "portal_tokens_project_status_check" CHECK ("project_status" IN ('active', 'on_hold', 'completed'))
 );
 
+-- Added after the first release, so existing tables need it too
+ALTER TABLE "portal_tokens" ADD COLUMN IF NOT EXISTS "show_tasks" BOOLEAN NOT NULL DEFAULT false;
+
 CREATE TABLE IF NOT EXISTS "payment_info" (
     "user_id" UUID NOT NULL,
     "upi_id" TEXT NOT NULL DEFAULT '',
@@ -73,6 +76,26 @@ CREATE TABLE IF NOT EXISTS "portal_task_requests" (
       ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "portal_task_requests_priority_check" CHECK ("priority" IN ('low', 'normal', 'high')),
     CONSTRAINT "portal_task_requests_status_check" CHECK ("status" IN ('pending_review', 'accepted', 'in_progress', 'done', 'declined'))
+);
+
+ALTER TABLE "portal_task_requests" ADD COLUMN IF NOT EXISTS "type" TEXT NOT NULL DEFAULT 'other'
+  CONSTRAINT "portal_task_requests_type_check" CHECK ("type" IN ('bug', 'feature', 'change', 'other'));
+
+CREATE TABLE IF NOT EXISTS "portal_files" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "portal_id" UUID NOT NULL,
+    "uploaded_by" TEXT NOT NULL,
+    "file_name" TEXT NOT NULL,
+    "file_path" TEXT NOT NULL,
+    "file_size" INTEGER NOT NULL,
+    "note" TEXT NOT NULL DEFAULT '',
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "portal_files_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "portal_files_portal_id_fkey"
+      FOREIGN KEY ("portal_id") REFERENCES "portal_tokens"("id")
+      ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "portal_files_uploaded_by_check" CHECK ("uploaded_by" IN ('client', 'admin'))
 );
 
 CREATE TABLE IF NOT EXISTS "portal_deliverables" (
@@ -198,6 +221,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "portal_tokens_token_key" ON "portal_tokens"("
 CREATE UNIQUE INDEX IF NOT EXISTS "portal_tokens_slug_key" ON "portal_tokens"("slug");
 CREATE UNIQUE INDEX IF NOT EXISTS "portal_task_requests_linked_task_id_key" ON "portal_task_requests"("linked_task_id");
 CREATE INDEX IF NOT EXISTS "portal_task_requests_portal_id_created_at_idx" ON "portal_task_requests"("portal_id", "created_at" DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS "portal_files_file_path_key" ON "portal_files"("file_path");
+CREATE INDEX IF NOT EXISTS "portal_files_portal_id_created_at_idx" ON "portal_files"("portal_id", "created_at" DESC);
 CREATE INDEX IF NOT EXISTS "portal_deliverables_portal_id_created_at_idx" ON "portal_deliverables"("portal_id", "created_at" DESC);
 CREATE INDEX IF NOT EXISTS "portal_deliverables_task_id_idx" ON "portal_deliverables"("task_id");
 CREATE INDEX IF NOT EXISTS "portal_feedback_portal_id_idx" ON "portal_feedback"("portal_id");
@@ -220,6 +245,7 @@ BEGIN
     'portal_tokens',
     'payment_info',
     'portal_task_requests',
+    'portal_files',
     'portal_deliverables',
     'portal_feedback',
     'portal_messages',
@@ -239,7 +265,7 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES (
   'portal-attachments', 'portal-attachments', false, 10485760,
   ARRAY[
-    'image/png', 'image/jpeg', 'image/webp', 'application/pdf',
+    'image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'application/zip',
     'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

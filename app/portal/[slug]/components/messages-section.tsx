@@ -27,11 +27,11 @@ export function MessagesSection({
   };
 
   return (
-    <Section title="Messages">
+    <Section>
       {items.length === 0 ? (
         <Empty>Have a question? Send us a message.</Empty>
       ) : (
-        <ul ref={list} className="max-h-96 space-y-3 overflow-y-auto">
+        <ul ref={list} className="max-h-[42dvh] md:max-h-[55dvh] space-y-3 overflow-y-auto">
           {items.map((m) => {
             const mine = m.sender === "client";
             return (

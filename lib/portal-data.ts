@@ -8,6 +8,7 @@ import {
   type PortalPayment,
   type PortalPermission,
   type ProjectStatus,
+  type SharedFile,
 } from "@/lib/portal";
 import { uploadsEnabled } from "@/lib/portal-files";
 import { prisma } from "@/lib/prisma";
@@ -16,12 +17,13 @@ const DAY_MS = 86_400_000;
 
 /**
  * Everything the client may see, read live. Fields are picked one by one: a
- * payment's notes, task titles and anything about other clients stay here.
+ * payment's notes and anything about other clients stay here, and so do task
+ * titles unless the portal's showTasks switch is on.
  */
 export async function getPortalData(portal: Portal): Promise<PortalData> {
   const portalId = portal.id;
   const newestFirst = { createdAt: "desc" } as const;
-  const [collection, taskCounts, payments, requests, deliverables, milestones, messages] =
+  const [collection, taskCounts, tasks, payments, requests, deliverables, files, milestones, messages] =
     await Promise.all([
       prisma.collection.findUniqueOrThrow({
         where: { id: portal.collectionId },
@@ -37,6 +39,17 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
         where: { collectionId: portal.collectionId },
         _count: true,
       }),
+      portal.showTasks
+        ? prisma.workspaceTask.findMany({
+            where: {
+              collectionId: portal.collectionId,
+              ...(portal.allowTaskRequests && { portalRequest: null }),
+            },
+            orderBy: { updatedAt: "desc" },
+            take: 200,
+            select: { id: true, title: true, status: true, updatedAt: true },
+          })
+        : null,
       portal.showPayments ? getPayments(portal) : null,
       portal.allowTaskRequests
         ? prisma.portalTaskRequest.findMany({ where: { portalId }, orderBy: newestFirst })
@@ -44,6 +57,7 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
       portal.showDeliverables
         ? prisma.portalDeliverable.findMany({ where: { portalId }, orderBy: newestFirst })
         : null,
+      portal.showFiles ? listSharedFiles(portalId) : null,
       portal.showMilestones
         ? prisma.portalMilestone.findMany({
             where: { portalId },
@@ -80,11 +94,19 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
             }
           : null,
     },
+    tasks:
+      tasks?.map((t) => ({
+        id: t.id,
+        title: t.title,
+        status: t.status,
+        date: t.updatedAt.toISOString(),
+      })) ?? null,
     requests:
       requests?.map((r) => ({
         id: r.id,
+        type: r.type,
         title: r.title,
-        priority: r.priority,
+        description: r.description,
         status: r.status,
         declineReason: r.declineReason,
         createdAt: r.createdAt.toISOString(),
@@ -98,6 +120,7 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
         fileName: portal.showFiles && d.status === "completed" ? d.fileName : null,
         createdAt: d.createdAt.toISOString(),
       })) ?? null,
+    files,
     milestones:
       milestones?.map((m) => ({
         id: m.id,
@@ -115,6 +138,16 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
         }))
         .reverse() ?? null,
   };
+}
+
+/** Both sides' files. The storage path stays on the server. */
+export async function listSharedFiles(portalId: string): Promise<SharedFile[]> {
+  const rows = await prisma.portalFile.findMany({
+    where: { portalId },
+    orderBy: { createdAt: "desc" },
+    omit: { portalId: true, filePath: true },
+  });
+  return rows.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() }));
 }
 
 async function getPayments(portal: Portal): Promise<PortalPayment[]> {

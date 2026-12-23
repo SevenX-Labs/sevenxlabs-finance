@@ -30,8 +30,7 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
   const item =
     "flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium";
   return (
-    // On phones the settings drawer covers this: account details and sign out
-    <div className="relative hidden sm:block" ref={ref}>
+    <div className="relative" ref={ref}>
       <button
         type="button"
         aria-label="Profile menu"

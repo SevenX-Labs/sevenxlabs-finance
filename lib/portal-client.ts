@@ -26,7 +26,7 @@ export async function send<T = unknown>(
 export async function uploadFile(
   endpoint: string,
   file: File,
-  folder?: "tasks" | "payments"
+  folder?: "tasks" | "payments" | "files"
 ): Promise<SendResult<{ path: string; name: string }>> {
   const slot = await send<{ path: string; url: string; contentType: string }>(
     endpoint,

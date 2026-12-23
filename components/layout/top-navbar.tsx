@@ -272,7 +272,7 @@ export function TopNavbar({
           {mode === "finance" ? (
             <nav
               aria-label="Finance menu"
-              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] lg:flex"
+              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] xl:flex"
             >
               {FINANCE_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -302,7 +302,7 @@ export function TopNavbar({
           ) : (
             <nav
               aria-label="Workspace menu"
-              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] lg:flex"
+              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/80 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] xl:flex"
             >
               {WORKSPACE_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -332,7 +332,7 @@ export function TopNavbar({
           )}
 
           {/* Right Actions */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 min-[360px]:gap-1.5 sm:gap-2">
             {mode === "finance" && (
               <div className="relative" ref={periodRef}>
                 <button
@@ -345,7 +345,7 @@ export function TopNavbar({
                 >
                   <span className="hidden h-2 w-2 rounded-full bg-emerald-500 sm:block" />
                   <span className="whitespace-nowrap">{periodLabel}</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                  <ChevronDown className="max-[359px]:hidden h-3.5 w-3.5 text-zinc-400" />
                 </button>
 
                 {periodOpen && onChangePeriod && (
@@ -434,18 +434,6 @@ export function TopNavbar({
               </div>
             )}
 
-            <button
-              type="button"
-              aria-label="Search (Ctrl+K)"
-              onClick={() => {
-                setSearchOpen(true);
-                setPeriodOpen(false);
-              }}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-500 shadow-xs transition-all hover:border-zinc-300 hover:text-zinc-950"
-            >
-              <Search className="h-4 w-4" strokeWidth={1.85} />
-            </button>
-
             <PortalNotificationBadge />
 
             <button
@@ -455,8 +443,8 @@ export function TopNavbar({
                 setPeriodOpen(false);
                 onOpenSettings();
               }}
-              // Where space is tight, the profile menu is the way to Settings
-              className="hidden h-9 w-9 min-[1400px]:flex sm:max-lg:flex items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-500 shadow-xs transition-all hover:border-zinc-300 hover:text-zinc-950"
+              // On phones the profile menu is the way to Settings
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-500 shadow-xs transition-all hover:border-zinc-300 hover:text-zinc-950 sm:flex"
             >
               <Settings className="h-4 w-4" strokeWidth={1.85} />
             </button>
@@ -469,7 +457,7 @@ export function TopNavbar({
       {/* Mobile & Tablet Floating Icon-Only Bottom Navbar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 lg:hidden"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 xl:hidden"
       >
         <div className="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-950/92 p-1.5 shadow-[0_12px_36px_rgba(9,9,11,0.34)] backdrop-blur-xl">
           {mode === "finance"
