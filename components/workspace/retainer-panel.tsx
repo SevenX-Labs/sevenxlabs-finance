@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import {
   CheckCircle2,
+  FileDown,
   Plus,
   RefreshCw,
   Settings2,
@@ -73,14 +74,18 @@ interface RetainerOverviewWidgetProps {
   collections: WorkspaceCollection[];
   onSelectCollection: (collectionId: string) => void;
   onGenerateMonthly: () => Promise<void>;
+  onSyncFromInvoices: () => Promise<void>;
   generating: boolean;
+  syncingInvoices: boolean;
 }
 
 export function RetainerOverviewWidget({
   collections,
   onSelectCollection,
   onGenerateMonthly,
+  onSyncFromInvoices,
   generating,
+  syncingInvoices,
 }: RetainerOverviewWidgetProps) {
   const retainerCols = collections.filter((c) => c.retainerAmount > 0);
   if (retainerCols.length === 0) return null;
@@ -124,15 +129,28 @@ export function RetainerOverviewWidget({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onGenerateMonthly}
-          disabled={generating}
-          className="inline-flex min-h-[38px] w-fit items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} />
-          Sync This Month
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onSyncFromInvoices}
+            disabled={syncingInvoices}
+            className="inline-flex min-h-[38px] w-fit items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+          >
+            <FileDown
+              className={`h-3.5 w-3.5 ${syncingInvoices ? "animate-pulse" : ""}`}
+            />
+            {syncingInvoices ? "Syncing..." : "Sync from Invoices"}
+          </button>
+          <button
+            type="button"
+            onClick={onGenerateMonthly}
+            disabled={generating}
+            className="inline-flex min-h-[38px] w-fit items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} />
+            Sync This Month
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -253,6 +271,8 @@ interface RetainerDetailTabProps {
     }
   ) => Promise<boolean>;
   onDeletePayment: (collectionId: string, paymentId: string) => Promise<void>;
+  onSyncFromInvoices: (collectionId: string) => Promise<void>;
+  syncingInvoices: boolean;
 }
 
 export function RetainerDetailTab({
@@ -261,6 +281,8 @@ export function RetainerDetailTab({
   onRecordPayment,
   onUpdatePayment,
   onDeletePayment,
+  onSyncFromInvoices,
+  syncingInvoices,
 }: RetainerDetailTabProps) {
   const [showSettings, setShowSettings] = useState(false);
   const [showRecord, setShowRecord] = useState(false);
@@ -287,6 +309,17 @@ export function RetainerDetailTab({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSyncFromInvoices(collection.id)}
+            disabled={syncingInvoices}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 py-2 text-[12.5px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+          >
+            <FileDown
+              className={`h-3.5 w-3.5 ${syncingInvoices ? "animate-pulse" : ""}`}
+            />
+            {syncingInvoices ? "Syncing..." : "Sync from Invoices"}
+          </button>
           <button
             type="button"
             onClick={() => setShowSettings(true)}
@@ -366,15 +399,16 @@ export function RetainerDetailTab({
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[600px] text-left text-[13px]">
+            <table className="w-full min-w-[720px] text-left text-[13px]">
               <thead>
                 <tr className="border-b border-zinc-200/80 text-[11px] font-semibold text-zinc-400 uppercase">
                   <th className="pb-2.5 pr-3">Period</th>
+                  <th className="pb-2.5 pr-3">Invoice / Ref</th>
+                  <th className="pb-2.5 pr-3">Details</th>
                   <th className="pb-2.5 pr-3">Amount</th>
                   <th className="pb-2.5 pr-3">Due Date</th>
                   <th className="pb-2.5 pr-3">Status</th>
                   <th className="pb-2.5 pr-3">Paid Date</th>
-                  <th className="pb-2.5 pr-3">Method</th>
                   <th className="pb-2.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -383,6 +417,14 @@ export function RetainerDetailTab({
                   <tr key={payment.id} className="hover:bg-zinc-50/70">
                     <td className="py-3 pr-3 font-semibold text-zinc-900">
                       {formatMonthYear(payment.dueDate)}
+                    </td>
+                    <td className="py-3 pr-3 font-mono text-[12px] font-semibold text-zinc-700">
+                      {payment.referenceNumber || "—"}
+                    </td>
+                    <td className="max-w-[200px] truncate py-3 pr-3 text-[12.5px] text-zinc-500" title={payment.notes || undefined}>
+                      {payment.notes ||
+                        (METHOD_LABELS[payment.paymentMethod] ??
+                          payment.paymentMethod)}
                     </td>
                     <td className="py-3 pr-3 font-mono font-semibold text-zinc-950">
                       {formatINR(payment.amount)}
@@ -395,10 +437,6 @@ export function RetainerDetailTab({
                     </td>
                     <td className="py-3 pr-3 font-mono text-[12px] text-zinc-600">
                       {payment.paidDate ? formatShortDate(payment.paidDate) : "—"}
-                    </td>
-                    <td className="py-3 pr-3 text-[12px] text-zinc-500">
-                      {METHOD_LABELS[payment.paymentMethod] ??
-                        payment.paymentMethod}
                     </td>
                     <td className="py-3 text-right">
                       <div className="inline-flex items-center gap-1">

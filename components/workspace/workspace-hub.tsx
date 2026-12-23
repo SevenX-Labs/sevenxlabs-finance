@@ -130,6 +130,7 @@ export function WorkspaceHub({
   >("tasks");
   const [showNewCol, setShowNewCol] = useState(false);
   const [generatingRetainers, setGeneratingRetainers] = useState(false);
+  const [syncingInvoices, setSyncingInvoices] = useState(false);
 
   // Task quick add & filter state
   const [taskTitle, setTaskTitle] = useState("");
@@ -781,6 +782,37 @@ export function WorkspaceHub({
     }
   };
 
+  const handleSyncFromInvoices = async (collectionId?: string) => {
+    setSyncingInvoices(true);
+    try {
+      const res = await fetch("/api/workspace/retainers/sync-invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectionId ? { collectionId } : {}),
+      });
+      if (!res.ok) {
+        onShowToast("Failed to sync from invoices");
+        return;
+      }
+      const data = (await res.json()) as {
+        created: number;
+        updated: number;
+      };
+      const refresh = await fetch("/api/workspace/collections", {
+        cache: "no-store",
+      });
+      if (refresh.ok) {
+        const refreshed = (await refresh.json()) as WorkspaceCollection[];
+        setCollections(refreshed);
+      }
+      onShowToast(
+        `Synced from Invoices: ${data.created} added, ${data.updated} updated`
+      );
+    } finally {
+      setSyncingInvoices(false);
+    }
+  };
+
   // Keyboard shortcut: B toggles List / Kanban on Tasks view
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1220,6 +1252,8 @@ export function WorkspaceHub({
             onRecordPayment={handleRecordPayment}
             onUpdatePayment={handleUpdatePayment}
             onDeletePayment={handleDeletePayment}
+            onSyncFromInvoices={handleSyncFromInvoices}
+            syncingInvoices={syncingInvoices}
           />
         )}
         {activeTask && (
@@ -1329,7 +1363,9 @@ export function WorkspaceHub({
             setDetailTab("retainer");
           }}
           onGenerateMonthly={handleGenerateMonthlyRetainers}
+          onSyncFromInvoices={() => handleSyncFromInvoices()}
           generating={generatingRetainers}
+          syncingInvoices={syncingInvoices}
         />
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
