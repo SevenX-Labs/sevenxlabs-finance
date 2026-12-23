@@ -32,6 +32,7 @@ import type {
 } from "@/types/workspace";
 import { Card } from "@/components/ui/card";
 import { VaultSection } from "@/components/workspace/vault-section";
+import { NoteCard, NoteEditorForm } from "@/components/workspace/note-card";
 
 interface WorkspaceHubProps {
   activeSection: WorkspaceSectionId;
@@ -136,14 +137,6 @@ export function WorkspaceHub({
   const [collectionSearch, setCollectionSearch] = useState("");
   const [noteSearch, setNoteSearch] = useState("");
 
-  // Note quick add state
-  const [noteTitle, setNoteTitle] = useState("");
-  const [noteContent, setNoteContent] = useState("");
-  const [noteDate, setNoteDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
-  const [noteTargetCol, setNoteTargetCol] = useState("");
-
   // Link quick add state
   const [linkLabel, setLinkLabel] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
@@ -162,7 +155,6 @@ export function WorkspaceHub({
           setError(null);
           if (data.length > 0) {
             setTaskTargetCol((prev) => prev || data[0].id);
-            setNoteTargetCol((prev) => prev || data[0].id);
             setLinkTargetCol((prev) => prev || data[0].id);
           }
         }
@@ -326,32 +318,59 @@ export function WorkspaceHub({
     );
   };
 
-  const handleAddNote = async (e: FormEvent, colId: string) => {
-    e.preventDefault();
-    if (!colId || !noteTitle.trim()) return;
+  const handleCreateNote = async (payload: {
+    collectionId: string;
+    title: string;
+    content: string;
+    noteDate: string;
+  }): Promise<boolean> => {
     const res = await fetch("/api/workspace/notes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        collectionId: colId,
-        title: noteTitle.trim(),
-        content: noteContent.trim(),
-        noteDate,
-      }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       onShowToast("Failed to save note");
-      return;
+      return false;
     }
     const created = await res.json();
     setCollections((prev) =>
       prev.map((c) =>
-        c.id === colId ? { ...c, notes: [created, ...c.notes] } : c
+        c.id === payload.collectionId
+          ? { ...c, notes: [created, ...c.notes] }
+          : c
       )
     );
-    setNoteTitle("");
-    setNoteContent("");
     onShowToast("Note saved");
+    return true;
+  };
+
+  const handleUpdateNote = async (
+    noteId: string,
+    collectionId: string,
+    patch: { title: string; content: string; noteDate: string }
+  ): Promise<boolean> => {
+    const res = await fetch(`/api/workspace/notes/${noteId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      onShowToast("Failed to update note");
+      return false;
+    }
+    const updated = await res.json();
+    setCollections((prev) =>
+      prev.map((c) =>
+        c.id === collectionId
+          ? {
+              ...c,
+              notes: c.notes.map((n) => (n.id === noteId ? updated : n)),
+            }
+          : c
+      )
+    );
+    return true;
   };
 
   const handleDeleteNote = async (colId: string, noteId: string) => {
@@ -684,76 +703,23 @@ export function WorkspaceHub({
         )}
 
         {detailTab === "notes" && (
-          <Card className="p-5 sm:p-6">
-            <form
-              onSubmit={(e) => handleAddNote(e, col.id)}
-              className="space-y-3"
-            >
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_160px]">
-                <input
-                  type="text"
-                  required
-                  value={noteTitle}
-                  onChange={(e) => setNoteTitle(e.target.value)}
-                  placeholder="Note / meeting title (e.g. Monthly Sync Call)"
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13.5px] text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none"
-                />
-                <input
-                  type="date"
-                  value={noteDate}
-                  onChange={(e) => setNoteDate(e.target.value)}
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[13px] text-zinc-900 focus:border-zinc-500 focus:bg-white focus:outline-none"
-                />
-              </div>
-              <textarea
-                rows={3}
-                value={noteContent}
-                onChange={(e) => setNoteContent(e.target.value)}
-                placeholder="Write meeting notes, client feedback, or action items..."
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13.5px] text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white hover:bg-zinc-800"
-              >
-                <Plus className="h-4 w-4" />
-                Save Note
-              </button>
-            </form>
+          <Card className="p-4 sm:p-6">
+            <NoteEditorForm
+              fixedCollectionId={col.id}
+              onSave={handleCreateNote}
+            />
 
-            <div className="mt-5 space-y-3">
+            <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
               {col.notes.map((note) => (
-                <div
+                <NoteCard
                   key={note.id}
-                  className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-[15px] font-semibold text-zinc-950">
-                        {note.title}
-                      </h3>
-                      <div className="mt-0.5 font-mono text-[11.5px] text-zinc-500">
-                        {formatShortDate(note.noteDate)}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteNote(col.id, note.id)}
-                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
-                      aria-label="Delete note"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  {note.content ? (
-                    <p className="mt-2.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-zinc-700">
-                      {note.content}
-                    </p>
-                  ) : null}
-                </div>
+                  note={note}
+                  onUpdate={handleUpdateNote}
+                  onDelete={handleDeleteNote}
+                />
               ))}
               {col.notes.length === 0 && (
-                <p className="py-8 text-center text-[13.5px] text-zinc-500">
+                <p className="col-span-full py-8 text-center text-[13.5px] text-zinc-500">
                   No meeting notes yet for {col.name}.
                 </p>
               )}
@@ -1327,92 +1293,24 @@ export function WorkspaceHub({
         </header>
 
         <Card className="p-4 sm:p-6">
-          <form
-            onSubmit={(e) => handleAddNote(e, noteTargetCol)}
-            className="space-y-3"
-          >
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[170px_1fr_150px]">
-              <select
-                value={noteTargetCol}
-                onChange={(e) => setNoteTargetCol(e.target.value)}
-                className="min-h-[44px] rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[13px] font-medium text-zinc-900"
-              >
-                {collections.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                required
-                value={noteTitle}
-                onChange={(e) => setNoteTitle(e.target.value)}
-                placeholder="Note title..."
-                className="min-h-[44px] rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13.5px] text-zinc-900"
-              />
-              <input
-                type="date"
-                value={noteDate}
-                onChange={(e) => setNoteDate(e.target.value)}
-                className="min-h-[44px] rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-[13px] text-zinc-900"
-              />
-            </div>
-            <textarea
-              rows={2}
-              value={noteContent}
-              onChange={(e) => setNoteContent(e.target.value)}
-              placeholder="Write summary, decisions, or next steps..."
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-[13.5px] text-zinc-900"
-            />
-            <button
-              type="submit"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-2 text-[13px] font-semibold text-white"
-            >
-              <Plus className="h-4 w-4" />
-              Save Note
-            </button>
-          </form>
+          <NoteEditorForm
+            collections={collections}
+            onSave={handleCreateNote}
+          />
 
-          <div className="mt-5 space-y-3">
+          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
             {visibleNotes.map((note) => (
-              <div
+              <NoteCard
                 key={note.id}
-                className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: note.collectionColor }}
-                      />
-                      <span className="font-mono text-[11px] font-semibold text-zinc-500">
-                        {note.collectionName} · {formatShortDate(note.noteDate)}
-                      </span>
-                    </div>
-                    <h3 className="mt-1 text-[15px] font-semibold text-zinc-950">
-                      {note.title}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteNote(note.collectionId, note.id)}
-                    className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                {note.content ? (
-                  <p className="mt-2 whitespace-pre-wrap text-[13.5px] text-zinc-700">
-                    {note.content}
-                  </p>
-                ) : null}
-              </div>
+                note={note}
+                showCollectionBadge
+                onUpdate={handleUpdateNote}
+                onDelete={handleDeleteNote}
+              />
             ))}
-            {allNotes.length === 0 && (
-              <p className="py-8 text-center text-[13.5px] text-zinc-500">
-                No meeting notes yet.
+            {visibleNotes.length === 0 && (
+              <p className="col-span-full py-8 text-center text-[13.5px] text-zinc-500">
+                No meeting notes match your search.
               </p>
             )}
           </div>
