@@ -1,12 +1,19 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { portalPath } from "@/lib/portal";
-import { findPortalBySlug, hasSession, isAvailable } from "@/lib/portal-auth";
+import {
+  findPortalBySlug,
+  getSession,
+  isAvailable,
+  isKnownDevice,
+  isSetupKey,
+} from "@/lib/portal-auth";
 import { getClientName, getPaymentDetails, getPortalData } from "@/lib/portal-data";
-import { CodeEntry } from "../code-entry";
+import { LoginForm, SetupForm } from "../login-form";
 import { PortalCard } from "../portal-card";
 import { PortalProvider } from "./components/portal-provider";
 import { PortalShell } from "./components/portal-shell";
+import { TabGate } from "./components/tab-gate";
 
 type Props = PageProps<"/portal/[slug]">;
 
@@ -18,7 +25,7 @@ export default function PortalPage(props: Props) {
   );
 }
 
-async function PortalContent({ params }: Props) {
+async function PortalContent({ params, searchParams }: Props) {
   const portal = await findPortalBySlug((await params).slug);
   if (!portal) notFound();
   if (!isAvailable(portal)) {
@@ -29,26 +36,43 @@ async function PortalContent({ params }: Props) {
       />
     );
   }
-  if (!(await hasSession(portal))) {
+  const { key } = await searchParams;
+  if (isSetupKey(key, portal)) {
     return (
-      <CodeEntry
+      <SetupForm
         slug={portal.slug}
         name={await getClientName(portal)}
-        hasPassword={portal.passwordHash !== null}
-        hasCode={portal.accessCodeHash !== null}
+        email={portal.clientEmail}
+        setupKey={portal.token}
       />
     );
   }
+  const session = await getSession(portal);
+  if (!session && !portal.passwordHash) {
+    return (
+      <PortalCard
+        title="Almost there"
+        text="This portal is not set up yet. Please open the full link SevenX Labs sent you, or ask for a new one."
+      />
+    );
+  }
+  const login = {
+    slug: portal.slug,
+    name: await getClientName(portal),
+    askEmail: portal.clientEmail !== "" && !(await isKnownDevice(portal)),
+  };
+  if (!session) return <LoginForm {...login} />;
 
   const [data, paymentDetails] = await Promise.all([
     getPortalData(portal),
     getPaymentDetails(portal),
   ]);
-  return (
+  const content = (
     <PortalProvider base={`/api/portal/${portal.slug}`} home={portalPath(portal.slug)}>
       <PortalShell data={data} paymentDetails={paymentDetails} />
     </PortalProvider>
   );
+  return session === "tab" ? <TabGate login={login}>{content}</TabGate> : content;
 }
 
 function Skeleton() {

@@ -14,10 +14,10 @@ import {
 } from "@/lib/portal";
 import {
   adminRoute,
+  clearLoginLimits,
   createToken,
   fail,
-  hashSecret,
-  newAccess,
+  hashPassword,
   readBody,
   reply,
 } from "@/lib/portal-auth";
@@ -76,17 +76,15 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
     if (email && !isEmail(email)) return fail(400, "That email is not valid.");
     data.clientEmail = email;
   }
-  // null removes it
+  // null: the client registers again, with a new link
   if (body.password !== undefined) {
     const password = cleanPassword(body.password);
     const problem = body.password === null ? null : passwordError(password);
     if (problem) return fail(400, problem);
-    data.passwordHash = body.password === null ? null : await hashSecret(password);
-    // Replacing or removing one signs out whoever used it; a first one does not
-    if (portal.passwordHash) data.token = createToken();
+    data.passwordHash = body.password === null ? null : await hashPassword(password);
+    // Ends every session and any link that was sent to register
+    data.token = createToken();
   }
-  const access = body.regenerateCode === true ? await newAccess() : null;
-  if (access) Object.assign(data, access.data);
   const fields = Object.keys(data);
   if (fields.length === 0) return fail(400, "Nothing to change.");
 
@@ -100,12 +98,17 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
     if (isUniqueViolation(error)) return fail(409, "That slug is already in use.");
     throw error;
   }
+  if (data.token) await clearLoginLimits(portal.id);
   await logAudit(
     auth.userId,
-    access ? "portal.code.regenerated" : "portal.updated",
+    data.token
+      ? data.passwordHash
+        ? "portal.login.changed"
+        : "portal.login.reset"
+      : "portal.updated",
     { slug: portal.slug, fields }
   );
-  return reply({ ...toSummary(await load(portal.id)), accessCode: access?.code });
+  return reply(toSummary(await load(portal.id)));
 });
 
 export const DELETE = adminRoute(async (portal, _request, auth) => {

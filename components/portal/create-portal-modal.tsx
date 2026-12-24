@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AccessCodeDialog, PortalDialog } from "@/components/portal/access-code";
+import { PortalDialog, ShareLinkDialog } from "@/components/portal/portal-access";
 import { field, Labelled, primary, type PortalSummary } from "@/components/portal/shared";
 import { smallButton } from "@/components/settings/ui";
-import { cleanPassword, LIMITS, PASSWORD_MAX, passwordError, slugError, slugify } from "@/lib/portal";
+import { LIMITS, slugError, slugify } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
 
 export function CreatePortalModal({
@@ -22,7 +22,6 @@ export function CreatePortalModal({
   /** null until typed: it follows the name */
   const [ownSlug, setOwnSlug] = useState<string | null>(null);
   const [clientEmail, setClientEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [created, setCreated] = useState<PortalSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,7 +29,7 @@ export function CreatePortalModal({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const problem = slugError(slug) ?? (password.trim() ? passwordError(password.trim()) : null);
+    const problem = slugError(slug);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
@@ -39,7 +38,6 @@ export function CreatePortalModal({
       collectionId,
       slug,
       clientEmail,
-      password,
     });
     setBusy(false);
     if (!res.ok) return setError(res.error);
@@ -47,16 +45,9 @@ export function CreatePortalModal({
     onCreated();
   };
 
-  if (created?.accessCode) {
+  if (created) {
     return (
-      <AccessCodeDialog
-        key="code"
-        title="✅ Portal created"
-        portal={created}
-        code={created.accessCode}
-        password={cleanPassword(password)}
-        onDone={onClose}
-      />
+      <ShareLinkDialog key="link" title="✅ Portal created" portal={created} onDone={onClose} />
     );
   }
   return (
@@ -110,7 +101,7 @@ export function CreatePortalModal({
               className={`${field} font-mono`}
             />
           </Labelled>
-          <Labelled label="Client email (optional, for updates)">
+          <Labelled label="Client email (optional, they can enter it themselves)">
             <input
               type="email"
               value={clientEmail}
@@ -118,17 +109,6 @@ export function CreatePortalModal({
               autoComplete="off"
               onChange={(e) => setClientEmail(e.target.value)}
               className={field}
-            />
-          </Labelled>
-          <Labelled label="Password (optional, at least 8 characters)">
-            <input
-              value={password}
-              maxLength={PASSWORD_MAX}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              onChange={(e) => setPassword(e.target.value)}
-              className={`${field} font-mono`}
             />
           </Labelled>
           {error && (

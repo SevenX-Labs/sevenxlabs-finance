@@ -202,9 +202,33 @@ export const PASSWORD_MAX = 100;
 export const cleanPassword = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 export function passwordError(password: string): string | null {
-  return password.length < 8 || password.length > PASSWORD_MAX
-    ? `Password must be 8–${PASSWORD_MAX} characters.`
+  const digits = /^\d+$/.test(password);
+  const letters = /^[\p{L}\p{M}]+$/u.test(password);
+  if (password.length < (digits || letters ? 4 : 6)) {
+    return digits
+      ? "Use at least 4 digits."
+      : letters
+        ? "Use at least 4 letters."
+        : "Use at least 6 characters when you mix letters, numbers or symbols.";
+  }
+  if (password.length > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters.`;
+  return isEasyToGuess(password)
+    ? "That one is too easy to guess, like 1234 or 0000. Please choose another."
     : null;
+}
+export const PASSWORD_HINT =
+  "At least 4 digits, or 4 letters, or 6 characters if you mix them.";
+
+/** The first things anyone would try: 0000, 1212, 1234, 4321, abcd and a few words. */
+function isEasyToGuess(password: string): boolean {
+  const text = password.toLowerCase();
+  const steps = new Set([...text].slice(1).map((c, i) => c.charCodeAt(0) - text.charCodeAt(i)));
+  return (
+    (steps.size === 1 && [0, 1, -1].includes([...steps][0])) ||
+    /^(..)\1+$/.test(text) ||
+    ["1122", "2580", "1004", "pass", "password", "password1", "password123", "qwerty", "qwerty123",
+      "admin", "admin123", "test", "test123", "abc123", "sevenx", "login", "love"].includes(text)
+  );
 }
 
 /** Trims, drops control characters and caps the length. Output is escaped by React. */
@@ -231,12 +255,15 @@ export function pick<T extends string>(
 export const PORTAL_TABS = ["dashboard", "payments", "tasks", "files", "messages"] as const;
 export type PortalTab = (typeof PORTAL_TABS)[number];
 
-/** The slug is only an address. The access code or password lets a client in. */
-export const portalPath = (slug: string) => `/portal/${slug}`;
+/** The slug is only an address. The key lets the client register, once. */
+export const portalPath = (slug: string, setupKey?: string | null) =>
+  `/portal/${slug}${setupKey ? `?key=${setupKey}` : ""}`;
 
 /** What the admin sends to the client. */
-export const accessMessage = (url: string, code: string, password = "") =>
-  `Your SevenX Portal\nURL: ${url}\nAccess Code: ${code}${password && `\nPassword: ${password}`}`;
+export const shareMessage = (url: string, registered: boolean) =>
+  registered
+    ? `Your SevenX Portal\n${url}`
+    : `Your SevenX Portal\n${url}\n\nOpen this link and choose your email and password. After that, only your password is needed.`;
 
 export function formatMoney(amount: number, currency = "INR"): string {
   try {
@@ -315,6 +342,7 @@ export function dueLabel(daysLeft: number): string {
 // ─── Activity log ────────────────────────────────────────────────────────────
 
 export type PortalAction =
+  | "registered"
   | "viewed_portal"
   | "viewed_payment_details"
   | "submitted_task"
@@ -330,6 +358,7 @@ export type PortalAction =
 
 /** Worth telling the admin about, and the management tab that deals with it. */
 export const NOTIFY_ACTIONS: Partial<Record<PortalAction, string>> = {
+  registered: "settings",
   submitted_task: "requests",
   submitted_task_bug: "requests",
   submitted_task_feature: "requests",
@@ -345,6 +374,8 @@ export function describeActivity(action: string, details: unknown): string {
   const d = (details ?? {}) as { title?: string; amount?: number; currency?: string };
   const title = d.title ? `: “${d.title}”` : "";
   switch (action as PortalAction) {
+    case "registered":
+      return "Set up their login";
     case "viewed_portal":
       return "Viewed portal";
     case "viewed_payment_details":

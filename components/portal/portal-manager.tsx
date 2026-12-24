@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { RegenerateCode } from "@/components/portal/access-code";
+import { ResetLogin } from "@/components/portal/portal-access";
 import { ClientDeliverables } from "@/components/portal/client-deliverables";
 import { ClientFiles } from "@/components/portal/client-files";
 import { ClientMessages } from "@/components/portal/client-messages";
@@ -142,10 +142,10 @@ function Overview({
       <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 text-[13px] text-zinc-600">
         <p className="font-mono text-[12.5px] break-all text-zinc-800">{portalLink(portal)}</p>
         <p>
-          Collection: <span className="text-zinc-900">{portal.collectionName}</span> · Access code:{" "}
-          <span className="text-zinc-900">{portal.hasAccessCode ? "set" : "not created yet"}</span>{" "}
-          · Password:{" "}
-          <span className="text-zinc-900">{portal.hasPassword ? "set" : "not set"}</span>{" "}
+          Collection: <span className="text-zinc-900">{portal.collectionName}</span> · Login:{" "}
+          <span className="text-zinc-900">
+            {portal.hasPassword ? portal.clientEmail || "password set" : "not set up by the client yet"}
+          </span>{" "}
           · Last visit:{" "}
           <span className="text-zinc-900">
             {portal.lastVisitAt ? getRelativeTime(portal.lastVisitAt) : "never"}
@@ -161,7 +161,7 @@ function Overview({
           >
             Open portal
           </a>
-          <RegenerateCode portal={portal} onChanged={onChanged} notify={notify} />
+          <ResetLogin portal={portal} onChanged={onChanged} notify={notify} />
         </div>
       </div>
       {cards && (

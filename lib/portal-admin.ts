@@ -26,14 +26,14 @@ export const PORTAL_SUMMARY = {
 export function toSummary(
   portal: Prisma.PortalGetPayload<{ include: typeof PORTAL_SUMMARY }>
 ) {
-  // Never sent to a browser: they open the portal
+  // The hashes never reach a browser, and the token only until the client registers
   const { collection, _count, activity, userId, token, accessCodeHash, passwordHash, ...rest } = portal;
   void userId;
-  void token;
+  void accessCodeHash;
   return {
     ...rest,
-    hasAccessCode: accessCodeHash !== null,
     hasPassword: passwordHash !== null,
+    setupKey: passwordHash === null ? token : null,
     emailEnabled: emailEnabled(),
     name: portal.clientName || collection.name,
     collectionName: collection.name,

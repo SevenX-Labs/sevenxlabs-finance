@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PortalPassword, RegenerateCode } from "@/components/portal/access-code";
+import { PortalPassword, ResetLogin } from "@/components/portal/portal-access";
 import {
   adminUrl,
   CopyButton,
@@ -66,19 +66,20 @@ export function PortalSettings({
 
   return (
     <div className="space-y-5">
-      <Panel title="Portal URL and code">
+      <Panel title="Link and login">
         <p className="font-mono text-[12.5px] break-all text-zinc-700">{portalLink(portal)}</p>
         <div className="flex flex-wrap gap-2">
           <CopyButton text={() => portalLink(portal)} label="Copy URL" />
-          <RegenerateCode portal={portal} onChanged={onChanged} notify={notify} />
+          <ResetLogin portal={portal} onChanged={onChanged} notify={notify} />
         </div>
         <p className="text-[12.5px] text-zinc-500">
-          Only a scrambled copy of the code is stored, so an old one cannot be shown again. If the client lost it,
-          make a new one.
+          {portal.hasPassword
+            ? "The client chose their own password. If they forgot it, reset the login and send them the new link."
+            : "The client has not registered yet. Send them this full link: it lets them choose their email and password, once."}
         </p>
       </Panel>
 
-      <Panel title="Client password">
+      <Panel title="Password">
         <PortalPassword portal={portal} onChanged={onChanged} notify={notify} />
       </Panel>
 
@@ -92,7 +93,7 @@ export function PortalSettings({
             className={field}
           />
         </Labelled>
-        <Labelled label="Client email (gets request updates)">
+        <Labelled label="Client email (for logging in on a new device, and for updates)">
           <input
             type="email"
             value={clientEmail}

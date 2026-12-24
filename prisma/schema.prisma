@@ -290,16 +290,18 @@ model AuditLog {
 // in prisma/sql/client-portal.sql. Payments, tasks and the client name are read
 // live from the models above, never copied.
 
-// One per collection. `token` is the client's access code: whoever has it is in.
-// `slug` only makes the URL readable and grants nothing.
+// One per collection. `slug` only makes the URL readable and grants
+// nothing.
 model Portal {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   collectionId   String    @unique @map("collection_id")
   userId         String    @map("user_id") @db.Uuid
-  // What a signed-in client's cookie holds. Replaced along with the access code or password
+  // Signs the client's sessions. Until they register it is also the secret in
+  // their link. Replaced whenever the login changes, which ends every session
   token          String    @unique
+  // No longer used: portals had access codes before clients chose a password
   accessCodeHash String?   @map("access_code_hash")
-  // Optional second way in, chosen by the admin
+  // Null until the client registers with their link
   passwordHash   String?   @map("password_hash")
   // Shown instead of the collection's name when set
   clientName     String    @default("") @map("client_name")

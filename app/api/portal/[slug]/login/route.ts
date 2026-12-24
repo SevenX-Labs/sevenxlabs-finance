@@ -1,77 +1,62 @@
 import { requestMeta } from "@/lib/audit";
-import { cleanPassword, portalPath } from "@/lib/portal";
+import { cleanPassword } from "@/lib/portal";
 import {
   fail,
   findPortalBySlug,
-  isAccessCode,
   isAvailable,
+  isKnownDevice,
   isPassword,
-  isToken,
-  normaliseCode,
   readBody,
   reply,
+  signIn,
   withinRateLimit,
-  withSession,
 } from "@/lib/portal-auth";
 import { prisma } from "@/lib/prisma";
 
-type Context = { params: Promise<{ slug: string }> };
-
 const MINUTES = 15;
+const DAY = 24 * 60;
 
-/** Trades the password or access code for a session. */
-export async function POST(request: Request, { params }: Context) {
+/**
+ * Trades the password for a session. Passwords can be 4 digits, so the limits do
+ * the protecting: a new device also needs the email, and all new devices share a
+ * small number of tries a day. Devices that logged in before are counted apart,
+ * so someone guessing cannot lock the client out of their own.
+ */
+export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const portal = await findPortalBySlug((await params).slug);
     if (!portal) return fail(404, "Portal not found.");
     if (!isAvailable(portal)) return fail(403, "This portal is paused.");
+    if (!portal.passwordHash) return fail(409, "Please open the full link we sent you first.");
 
-    // Per visitor, and a wider limit for guesses spread over many addresses
+    const known = await isKnownDevice(portal);
     const { ipAddress } = await requestMeta();
-    const mine = `login:${portal.id}:${ipAddress || "unknown"}`;
-    if (
-      !(await withinRateLimit(mine, 5, MINUTES)) ||
-      !(await withinRateLimit(`login:${portal.id}`, 60, MINUTES))
-    ) {
+    const recent = `login:${portal.id}:${known ? "known" : ipAddress || "unknown"}`;
+    const today = `login:${portal.id}:${known ? "known" : "new"}:day`;
+    if (!(await withinRateLimit(recent, known ? 10 : 5, MINUTES))) {
       return fail(429, "Too many attempts. Please try again in 15 minutes.");
     }
-    const body = await readBody(request);
-    const byPassword = body.password !== undefined;
-    const valid = byPassword
-      ? await isPassword(cleanPassword(body.password), portal.passwordHash)
-      : await isAccessCode(normaliseCode(body.code), portal.accessCodeHash);
-    if (!valid) {
-      return fail(
-        401,
-        `${byPassword ? "Wrong password" : "Invalid code"}. Please check with SevenX Labs.`
-      );
+    if (!(await withinRateLimit(today, known ? 50 : 30, DAY))) {
+      return fail(429, "Too many attempts today. Please ask SevenX Labs to reset your login.");
     }
-    await prisma.portalRateLimit.deleteMany({ where: { key: mine } });
-    return withSession(reply({ ok: true }), portal.slug, portal.token);
+
+    const body = await readBody(request);
+    const emailOk =
+      known ||
+      !portal.clientEmail ||
+      (typeof body.email === "string" &&
+        body.email.trim().toLowerCase() === portal.clientEmail.toLowerCase());
+    // Both are always checked, so the time taken does not say which was wrong
+    const passwordOk = await isPassword(cleanPassword(body.password), portal.passwordHash);
+    if (!emailOk || !passwordOk) {
+      return fail(401, known ? "Wrong password." : "Wrong email or password.");
+    }
+    await prisma.portalRateLimit.deleteMany({
+      where: { key: { in: known ? [recent, today] : [recent] } },
+    });
+    return signIn(reply({ ok: true }), portal, body.remember === true ? "kept" : "tab");
   } catch (error) {
     console.error("Portal login failed:", error);
     return fail(500, "Something went wrong. Please try again.");
-  }
-}
-
-/**
- * ?key=<token>: links sent before access codes existed. They work until the
- * portal gets its first code or password.
- */
-export async function GET(request: Request, { params }: Context) {
-  const { slug } = await params;
-  const response = new Response(null, {
-    status: 302,
-    headers: { Location: portalPath(slug), "Cache-Control": "no-store" },
-  });
-  try {
-    const portal = await findPortalBySlug(slug);
-    const key = new URL(request.url).searchParams.get("key");
-    return portal && !portal.accessCodeHash && !portal.passwordHash && isToken(key, portal)
-      ? withSession(response, portal.slug, portal.token)
-      : response;
-  } catch (error) {
-    console.error("Portal link failed:", error);
-    return response;
   }
 }

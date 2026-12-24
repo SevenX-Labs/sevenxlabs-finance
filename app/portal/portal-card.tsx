@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 
-/** The centred card behind the code form and the "not available" pages. */
+/** The centred card behind the login forms and the "not available" pages. */
 export function PortalCard({
   title,
   text,

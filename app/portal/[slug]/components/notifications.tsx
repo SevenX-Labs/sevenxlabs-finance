@@ -29,7 +29,7 @@ export function NotificationsPrompt() {
     void (async () => {
       const registration = await navigator.serviceWorker.getRegistration(home);
       const existing = await registration?.pushManager.getSubscription();
-      // Saved again: a new access code makes the server forget its browsers
+      // Saved again: a changed login makes the server forget its browsers
       if (existing) await save(base, existing);
       else if (active) setOffer(true);
     })().catch(() => {});

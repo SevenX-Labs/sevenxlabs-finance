@@ -108,7 +108,7 @@ Workspace → Portals.
    portals created by that user; without them there is no Pay Now button.
 
 4. **Email (optional)** – set `RESEND_API_KEY` and `RESEND_FROM` (an address on a
-   domain verified with Resend) to email access codes and request updates.
+   domain verified with Resend) to email portal links and request updates.
 
 5. **Browser notifications (optional)** – run `npx web-push generate-vapid-keys`
    and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. The public key
@@ -120,13 +120,14 @@ the title and items are optional. They can also record a voice note of up to 30
 seconds, or speak to type in Hinglish, Hindi or English. Speak-to-type uses the
 browser's own speech service, which Brave and Firefox do not offer.
 
-A portal lives at `/portal/<slug>`. The slug can be guessed and only shows the
-client's name. To get in, the client types a 6-character access code, which is
-shown to the admin once, or a password the admin chose (optional, set when
-creating the portal or in its settings). Both are stored as salted scrypt hashes.
-The browser then holds an HTTP-only cookie, `sx_portal_token`, for 90 days from
-the last visit. Wrong attempts are limited to 5 per visitor every 15 minutes.
-Regenerating the code, or changing or removing the password, logs everyone out.
+A portal lives at `/portal/<slug>`. The slug can be guessed and grants nothing.
+The admin shares a link with a secret `?key=`; whoever opens it first chooses the
+email and password, and the key stops working. From then on the link asks for the
+password only, or for the email too on a device that has not logged in before.
 
-Portals from before access codes have none yet: their old `?key=` link works
-until the first code or password is created.
+Passwords are at least 4 digits, 4 letters, or 6 mixed characters, and are stored
+as salted scrypt hashes. Because they can be this short, tries are limited: 5 per
+visitor every 15 minutes and 30 a day over all new devices, with a separate
+allowance for devices that logged in before. With "Remember me" a login lasts 30
+days; without it, it is for one browser tab and at most 12 hours. Resetting the
+login or changing the password logs everyone out.

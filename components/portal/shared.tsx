@@ -13,10 +13,10 @@ export interface PortalSummary extends Record<PortalPermission, boolean> {
   clientName: string;
   clientEmail: string;
   collectionName: string;
-  /** False for portals made before access codes existed */
-  hasAccessCode: boolean;
-  /** Whether the client can also log in with a password */
+  /** False until the client has registered */
   hasPassword: boolean;
+  /** What their link needs until then */
+  setupKey: string | null;
   /** Whether the server can send email */
   emailEnabled: boolean;
   isActive: boolean;
@@ -29,8 +29,6 @@ export interface PortalSummary extends Record<PortalPermission, boolean> {
   lastVisitAt: string | null;
   uploadsEnabled?: boolean;
   stats?: { totalRequests: number; paid: number; outstanding: number; currency: string };
-  /** Only in the answer to creating a portal or regenerating its code */
-  accessCode?: string;
 }
 
 export interface TabProps {
@@ -88,8 +86,9 @@ export function useAction(notify: (message: string) => void) {
   return { busy, run };
 }
 
-export const portalLink = (p: { slug: string }) =>
-  `${window.location.origin}${portalPath(p.slug)}`;
+/** The link to send: with the key to register, until the client has. */
+export const portalLink = (p: Pick<PortalSummary, "slug" | "setupKey">) =>
+  `${window.location.origin}${portalPath(p.slug, p.setupKey)}`;
 
 export function CopyButton({
   text,

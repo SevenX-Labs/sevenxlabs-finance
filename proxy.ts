@@ -6,7 +6,6 @@ import {
   deviceCookieOptions,
   parseDeviceId,
 } from "@/lib/auth/device-cookie";
-import { PORTAL_COOKIE, TOKEN, withSession } from "@/lib/portal-cookie";
 import {
   SUPABASE_ANON_KEY,
   SUPABASE_URL,
@@ -33,22 +32,7 @@ function isClientPortal(pathname: string) {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (isClientPortal(pathname)) {
-    // Links from before access codes: /portal/<slug>?key=<token>
-    const page = /^\/portal\/([a-z0-9-]+)$/.exec(pathname);
-    const key = request.nextUrl.searchParams.get("key");
-    if (page && key) {
-      return NextResponse.redirect(
-        new URL(`/api/portal/${page[1]}/login?key=${encodeURIComponent(key)}`, request.url)
-      );
-    }
-    // Each visit restarts the 90 days, so a regular client is never asked again.
-    // The page still checks the token: renewing a stale one lets nobody in.
-    const token = request.cookies.get(PORTAL_COOKIE)?.value;
-    return page && token && TOKEN.test(token)
-      ? withSession(NextResponse.next(), page[1], token)
-      : NextResponse.next();
-  }
+  if (isClientPortal(pathname)) return NextResponse.next();
   const isApi = pathname.startsWith("/api/");
   let response = NextResponse.next({ request });
   let signedIn = false;

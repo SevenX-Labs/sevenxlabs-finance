@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { logAudit } from "@/lib/audit";
 import { authorize } from "@/lib/auth/guard";
-import { cleanPassword, cleanText, isEmail, LIMITS, passwordError, slugError } from "@/lib/portal";
-import { fail, hashSecret, newAccess, readBody, reply } from "@/lib/portal-auth";
+import { cleanText, isEmail, LIMITS, slugError } from "@/lib/portal";
+import { createToken, fail, readBody, reply } from "@/lib/portal-auth";
 import { isUniqueViolation, PORTAL_SUMMARY, toSummary } from "@/lib/portal-admin";
 import { prisma } from "@/lib/prisma";
 
@@ -45,17 +45,11 @@ export async function POST(request: Request) {
     const clientEmail = cleanText(body.clientEmail, 200);
     if (clientEmail && !isEmail(clientEmail)) return fail(400, "That email is not valid.");
 
-    const password = cleanPassword(body.password);
-    const weak = password ? passwordError(password) : null;
-    if (weak) return fail(400, weak);
-
-    const access = await newAccess();
     const created = await prisma.portal.create({
       data: {
         collectionId,
         userId: auth.userId,
-        ...access.data,
-        passwordHash: password ? await hashSecret(password) : null,
+        token: createToken(),
         slug,
         clientName: cleanText(body.clientName, LIMITS.name),
         clientEmail,
@@ -63,8 +57,7 @@ export async function POST(request: Request) {
       include: PORTAL_SUMMARY,
     });
     await logAudit(auth.userId, "portal.created", { slug });
-    // The only time the code itself leaves the server
-    return reply({ ...toSummary(created), accessCode: access.code }, 201);
+    return reply(toSummary(created), 201);
   } catch (error) {
     if (isUniqueViolation(error)) return fail(409, "That slug is already in use.");
     console.error("POST /api/portal/admin failed:", error);
