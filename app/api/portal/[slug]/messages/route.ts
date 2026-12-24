@@ -9,6 +9,7 @@ import {
   withinRateLimit,
 } from "@/lib/portal-auth";
 import { getPortalData } from "@/lib/portal-data";
+import { notifyAdmin } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 export const GET = clientRoute(["allowMessages"], async (portal) =>
@@ -23,5 +24,12 @@ export const POST = clientRoute(["allowMessages"], async (portal, request) => {
     data: { portalId: portal.id, sender: "client", message },
   });
   await logPortalActivity(portal.id, "sent_message");
+  const clientLabel = portal.clientName || portal.slug;
+  const origin = new URL(request.url).origin;
+  notifyAdmin(
+    `New message from ${clientLabel}`,
+    [`Client: ${clientLabel}`, `Message: ${message}`],
+    { label: "Reply in Workspace", url: `${origin}/` }
+  );
   return reply({ id }, 201);
 });

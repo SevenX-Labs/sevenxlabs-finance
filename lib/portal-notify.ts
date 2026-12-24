@@ -6,7 +6,7 @@ import { portalPath, REQUEST_STATUSES, type RequestStatus } from "@/lib/portal";
 import { prisma } from "@/lib/prisma";
 
 /** Email needs both. RESEND_FROM must be on a domain verified with Resend. */
-const { RESEND_API_KEY, RESEND_FROM, VAPID_PRIVATE_KEY } = process.env;
+const { RESEND_API_KEY, RESEND_FROM, ADMIN_NOTIFY_EMAIL, VAPID_PRIVATE_KEY } = process.env;
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
 export const emailEnabled = () => Boolean(RESEND_API_KEY && RESEND_FROM);
@@ -127,6 +127,23 @@ export function notifyRequestStatus(
       ]);
     } catch (error) {
       console.error("Portal notification failed:", error);
+    }
+  });
+}
+
+/** Sends an email alert to the agency owner (`ADMIN_NOTIFY_EMAIL`) after response. */
+export function notifyAdmin(
+  subject: string,
+  lines: string[],
+  link: { label: string; url: string }
+) {
+  const to = ADMIN_NOTIFY_EMAIL?.trim();
+  if (!to || !emailEnabled()) return;
+  after(async () => {
+    try {
+      await sendEmail(to, subject, lines, link);
+    } catch (error) {
+      console.error("Admin notification failed:", error);
     }
   });
 }

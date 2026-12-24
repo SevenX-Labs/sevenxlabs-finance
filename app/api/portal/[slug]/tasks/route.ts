@@ -17,6 +17,7 @@ import {
 } from "@/lib/portal-auth";
 import { getPortalData } from "@/lib/portal-data";
 import { acceptUpload } from "@/lib/portal-files";
+import { notifyAdmin } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 export const GET = clientRoute(["allowTaskRequests"], async (portal) =>
@@ -66,6 +67,21 @@ export const POST = clientRoute(["allowTaskRequests"], async (portal, request) =
     portal.id,
     type === "other" ? "submitted_task" : `submitted_task_${type}`,
     { title }
+  );
+  const priority = pick(REQUEST_PRIORITIES, body.priority) ?? "normal";
+  const clientLabel = portal.clientName || portal.slug;
+  const origin = new URL(request.url).origin;
+  const urgentTag = priority === "high" ? "🔥 Urgent · " : "";
+  notifyAdmin(
+    `${urgentTag}New ${type} request from ${clientLabel}: ${title}`,
+    [
+      `Client: ${clientLabel}`,
+      `Type: ${type}${priority === "high" ? " (Urgent)" : ""}`,
+      `Title: ${title}`,
+      ...(items.length > 0 ? [`Items (${items.length}): ${items.join(" · ")}`] : []),
+      ...(files.length > 0 ? [`Attachments: ${files.length} file(s)`] : []),
+    ],
+    { label: "Open SevenX Workspace", url: `${origin}/` }
   );
   return reply({ id }, 201);
 });
