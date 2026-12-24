@@ -1,19 +1,29 @@
 import { logAudit } from "@/lib/audit";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
+  cleanPassword,
   cleanText,
   isEmail,
   LIMITS,
+  passwordError,
   pick,
   PORTAL_PERMISSIONS,
   PROJECT_STATUSES,
   slugError,
   type PortalPermission,
 } from "@/lib/portal";
-import { adminRoute, fail, newAccess, readBody, reply } from "@/lib/portal-auth";
+import {
+  adminRoute,
+  createToken,
+  fail,
+  hashSecret,
+  newAccess,
+  readBody,
+  reply,
+} from "@/lib/portal-auth";
 import { isUniqueViolation, PORTAL_SUMMARY, toSummary } from "@/lib/portal-admin";
 import { getPaymentTotals } from "@/lib/portal-data";
-import { removeFiles, uploadsEnabled } from "@/lib/portal-files";
+import { removeFiles, requestFiles, uploadsEnabled } from "@/lib/portal-files";
 import { prisma } from "@/lib/prisma";
 
 const load = (id: string) =>
@@ -66,6 +76,15 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
     if (email && !isEmail(email)) return fail(400, "That email is not valid.");
     data.clientEmail = email;
   }
+  // null removes it
+  if (body.password !== undefined) {
+    const password = cleanPassword(body.password);
+    const problem = body.password === null ? null : passwordError(password);
+    if (problem) return fail(400, problem);
+    data.passwordHash = body.password === null ? null : await hashSecret(password);
+    // Replacing or removing one signs out whoever used it; a first one does not
+    if (portal.passwordHash) data.token = createToken();
+  }
   const access = body.regenerateCode === true ? await newAccess() : null;
   if (access) Object.assign(data, access.data);
   const fields = Object.keys(data);
@@ -74,8 +93,8 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
   try {
     await prisma.portal.update({
       where: { id: portal.id },
-      // Browsers signed in with the old code should not keep getting news
-      data: access ? { ...data, pushDevices: { deleteMany: {} } } : data,
+      // Browsers that were just signed out should not keep getting news
+      data: data.token ? { ...data, pushDevices: { deleteMany: {} } } : data,
     });
   } catch (error) {
     if (isUniqueViolation(error)) return fail(409, "That slug is already in use.");
@@ -92,14 +111,17 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
 export const DELETE = adminRoute(async (portal, _request, auth) => {
   const where = { portalId: portal.id };
   const [requests, deliverables, submissions, files] = await Promise.all([
-    prisma.portalTaskRequest.findMany({ where, select: { attachmentPath: true } }),
+    prisma.portalTaskRequest.findMany({
+      where,
+      select: { attachments: true, attachmentPath: true, attachmentName: true },
+    }),
     prisma.portalDeliverable.findMany({ where, select: { filePath: true } }),
     prisma.portalPaymentSubmission.findMany({ where, select: { screenshotPath: true } }),
     prisma.portalFile.findMany({ where, select: { filePath: true } }),
   ]);
   await prisma.portal.delete({ where: { id: portal.id } });
   await removeFiles([
-    ...requests.map((r) => r.attachmentPath),
+    ...requests.flatMap((r) => requestFiles(r).map((f) => f.path)),
     ...deliverables.map((d) => d.filePath),
     ...submissions.map((s) => s.screenshotPath),
     ...files.map((f) => f.filePath),

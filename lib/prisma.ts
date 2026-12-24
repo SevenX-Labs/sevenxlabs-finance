@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 
-const SCHEMA_CACHE_KEY = "prisma_portal_v4";
+const SCHEMA_CACHE_KEY = "prisma_portal_v6";
 
 const globalForPrisma = globalThis as unknown as {
   [SCHEMA_CACHE_KEY]: PrismaClient | undefined;

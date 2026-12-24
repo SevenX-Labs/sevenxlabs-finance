@@ -17,6 +17,7 @@ import {
 import { smallButton } from "@/components/settings/ui";
 import {
   formatMoment,
+  isVoice,
   REQUEST_FLOW,
   REQUEST_STATUS_IDS,
   REQUEST_STATUSES,
@@ -37,7 +38,7 @@ interface TaskRequest {
   priority: string;
   status: RequestStatus;
   declineReason: string;
-  attachmentName: string | null;
+  attachmentNames: string[];
   createdAt: string;
 }
 
@@ -104,16 +105,19 @@ export function ClientRequests({ portal, onChanged, notify }: TabProps) {
                 {requestType(r.type).icon}{" "}
                 <span className="uppercase">{requestType(r.type).label}:</span> {r.title}
               </h3>
-              <Tag tone={TONE[r.status]}>
-                {r.status === "done" && "✅ "}
-                {REQUEST_STATUSES[r.status]}
-              </Tag>
+              <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                {r.priority === "high" && <Tag tone="red">🔥 Urgent</Tag>}
+                <Tag tone={TONE[r.status]}>
+                  {r.status === "done" && "✅ "}
+                  {REQUEST_STATUSES[r.status]}
+                </Tag>
+              </span>
             </div>
             <p className="text-[12.5px] text-zinc-500">
               Client: {portal.name} · Submitted {formatMoment(r.createdAt)}
               {r.items.length > 0 &&
                 ` · ${r.items.length} item${r.items.length === 1 ? "" : "s"}`}
-              {r.priority !== "normal" && ` · ${r.priority} priority`}
+              {r.priority === "low" && " · low priority"}
             </p>
             {r.items.length > 0 && (
               <ul className="list-disc space-y-1 pl-5">
@@ -127,14 +131,29 @@ export function ClientRequests({ portal, onChanged, notify }: TabProps) {
             {r.description && (
               <p className="break-words whitespace-pre-wrap">{r.description}</p>
             )}
-            {r.attachmentName && (
-              <a
-                href={adminUrl(portal.id, `/file?request=${r.id}`)}
-                className="inline-flex max-w-full items-center gap-1.5 font-medium text-zinc-900 underline-offset-2 hover:underline"
-              >
-                <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{r.attachmentName}</span>
-              </a>
+            {r.attachmentNames.length > 0 && (
+              <ul className="space-y-1.5">
+                {r.attachmentNames.map((name, n) => (
+                  <li key={n}>
+                    <a
+                      href={adminUrl(portal.id, `/file?request=${r.id}&n=${n}`)}
+                      className="inline-flex max-w-full items-center gap-1.5 font-medium text-zinc-900 underline-offset-2 hover:underline"
+                    >
+                      <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{name}</span>
+                    </a>
+                    {isVoice(name) && (
+                      <audio
+                        controls
+                        preload="none"
+                        src={adminUrl(portal.id, `/file?request=${r.id}&n=${n}`)}
+                        aria-label={`Play ${name}`}
+                        className="mt-1.5 h-10 w-full max-w-sm"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
             {r.status === "declined" && r.declineReason && (
               <p className="break-words text-rose-700">Reason: {r.declineReason}</p>

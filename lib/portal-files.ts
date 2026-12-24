@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { Portal } from "@/lib/generated/prisma/client";
+import type { Portal, PortalTaskRequest } from "@/lib/generated/prisma/client";
 import {
   cleanText,
   FILE_PURPOSE_IDS,
@@ -28,7 +28,7 @@ const OFFICE = "application/vnd.openxmlformats-officedocument";
 const ZIP = "504b0304";
 const OLE = "d0cf11e0a1b11ae1";
 /** Extension → content type and the file's first bytes, in hex. */
-const TYPES: Record<string, { mime: string; magic: RegExp; image?: true; shared?: true }> = {
+const TYPES: Record<string, { mime: string; magic: RegExp; image?: true; shared?: true; voice?: true }> = {
   png: { mime: "image/png", magic: /^89504e470d0a1a0a/, image: true },
   jpg: { mime: "image/jpeg", magic: /^ffd8ff/, image: true },
   jpeg: { mime: "image/jpeg", magic: /^ffd8ff/, image: true },
@@ -40,6 +40,9 @@ const TYPES: Record<string, { mime: string; magic: RegExp; image?: true; shared?
   docx: { mime: `${OFFICE}.wordprocessingml.document`, magic: new RegExp(`^${ZIP}`) },
   xlsx: { mime: `${OFFICE}.spreadsheetml.sheet`, magic: new RegExp(`^${ZIP}`) },
   pptx: { mime: `${OFFICE}.presentationml.presentation`, magic: new RegExp(`^${ZIP}`) },
+  webm: { mime: "audio/webm", magic: /^1a45dfa3/, voice: true },
+  m4a: { mime: "audio/mp4", magic: /^.{8}66747970/, voice: true },
+  ogg: { mime: "audio/ogg", magic: /^4f676753/, voice: true },
   zip: { mime: "application/zip", magic: new RegExp(`^${ZIP}`), shared: true },
 };
 
@@ -56,6 +59,7 @@ function typeFor(folder: UploadFolder, fileName: string) {
   const type = Object.hasOwn(TYPES, ext) ? TYPES[ext] : null;
   if (!type || (folder === "payments" && !type.image)) return null;
   if (folder !== "files" && type.shared) return null;
+  if (folder !== "tasks" && type.voice) return null;
   return { ext, ...type };
 }
 
@@ -120,6 +124,16 @@ export async function acceptUpload(
   }
   const label = cleanText(name, 200).replace(/[\\/"]/g, "_");
   return { path, name: label || `file.${type.ext}`, size: total };
+}
+
+/** Every file on a request, including the single one that older requests have. */
+export function requestFiles(
+  r: Pick<PortalTaskRequest, "attachments" | "attachmentPath" | "attachmentName">
+): { path: string; name: string }[] {
+  const files = r.attachments as { path: string; name: string }[];
+  return r.attachmentPath
+    ? [{ path: r.attachmentPath, name: r.attachmentName ?? "file" }, ...files]
+    : files;
 }
 
 /** Redirects to a signed URL. With `downloadAs` the browser saves the file. */

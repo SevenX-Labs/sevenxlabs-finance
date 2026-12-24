@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import {
   dueLabel,
@@ -12,10 +13,12 @@ import {
 } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
 import { PRIMARY, SECONDARY } from "../../styles";
-import { PayNowModal } from "./pay-now-modal";
 import { usePortalBase } from "./portal-provider";
 import { Empty, Section } from "./section";
 import { StatusBadge } from "./status-badge";
+
+/** Brings the QR code library, which most visits never need. */
+const PayNowModal = dynamic(() => import("./pay-now-modal").then((m) => m.PayNowModal));
 
 const isVerifying = (p: PortalPayment) =>
   p.status !== "paid" && p.submission?.status === "pending_verification";

@@ -6,6 +6,7 @@ import {
   deviceCookieOptions,
   parseDeviceId,
 } from "@/lib/auth/device-cookie";
+import { PORTAL_COOKIE, TOKEN, withSession } from "@/lib/portal-cookie";
 import {
   SUPABASE_ANON_KEY,
   SUPABASE_URL,
@@ -22,7 +23,7 @@ const PUBLIC_API = ["/api/health", "/api/auth/magic-link"];
 const isUnder = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
-/** Clients have no account: portal pages and routes check their access code. */
+/** Clients have no account: portal pages and routes check their session. */
 function isClientPortal(pathname: string) {
   return (
     isUnder(pathname, "/portal") ||
@@ -34,12 +35,18 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (isClientPortal(pathname)) {
     // Links from before access codes: /portal/<slug>?key=<token>
-    const old = /^\/portal\/([a-z0-9-]+)$/.exec(pathname);
+    const page = /^\/portal\/([a-z0-9-]+)$/.exec(pathname);
     const key = request.nextUrl.searchParams.get("key");
-    return old && key
-      ? NextResponse.redirect(
-          new URL(`/api/portal/${old[1]}/login?key=${encodeURIComponent(key)}`, request.url)
-        )
+    if (page && key) {
+      return NextResponse.redirect(
+        new URL(`/api/portal/${page[1]}/login?key=${encodeURIComponent(key)}`, request.url)
+      );
+    }
+    // Each visit restarts the 90 days, so a regular client is never asked again.
+    // The page still checks the token: renewing a stale one lets nobody in.
+    const token = request.cookies.get(PORTAL_COOKIE)?.value;
+    return page && token && TOKEN.test(token)
+      ? withSession(NextResponse.next(), page[1], token)
       : NextResponse.next();
   }
   const isApi = pathname.startsWith("/api/");

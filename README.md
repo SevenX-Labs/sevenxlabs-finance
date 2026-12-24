@@ -114,11 +114,19 @@ Workspace → Portals.
    and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. The public key
    is built into the page, so redeploy after setting it.
 
+Clients can attach up to 10 files to a request by choosing, dropping or pasting
+them. A list pasted into an item becomes one item per line. With a file attached,
+the title and items are optional. They can also record a voice note of up to 30
+seconds, or speak to type in Hinglish, Hindi or English. Speak-to-type uses the
+browser's own speech service, which Brave and Firefox do not offer.
+
 A portal lives at `/portal/<slug>`. The slug can be guessed and only shows the
 client's name. To get in, the client types a 6-character access code, which is
-shown to the admin once and stored as a salted scrypt hash. The browser then
-holds a 30-day HTTP-only cookie, `sx_portal_token`. Wrong codes are limited to 5
-per visitor every 15 minutes. Regenerating the code logs everyone out.
+shown to the admin once, or a password the admin chose (optional, set when
+creating the portal or in its settings). Both are stored as salted scrypt hashes.
+The browser then holds an HTTP-only cookie, `sx_portal_token`, for 90 days from
+the last visit. Wrong attempts are limited to 5 per visitor every 15 minutes.
+Regenerating the code, or changing or removing the password, logs everyone out.
 
 Portals from before access codes have none yet: their old `?key=` link works
-until the first code is created.
+until the first code or password is created.

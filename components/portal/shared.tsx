@@ -15,6 +15,8 @@ export interface PortalSummary extends Record<PortalPermission, boolean> {
   collectionName: string;
   /** False for portals made before access codes existed */
   hasAccessCode: boolean;
+  /** Whether the client can also log in with a password */
+  hasPassword: boolean;
   /** Whether the server can send email */
   emailEnabled: boolean;
   isActive: boolean;

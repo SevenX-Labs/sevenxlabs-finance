@@ -4,13 +4,15 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   adminUrl,
   CopyButton,
+  field,
+  Labelled,
   portalLink,
   primary,
   useAction,
   type PortalSummary,
 } from "@/components/portal/shared";
 import { smallButton } from "@/components/settings/ui";
-import { accessMessage } from "@/lib/portal";
+import { accessMessage, cleanPassword, PASSWORD_MAX, passwordError } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
 
 /** Without `onClose` only its own buttons close it. */
@@ -60,17 +62,20 @@ export function AccessCodeDialog({
   title,
   portal,
   code,
+  password = "",
   onDone,
 }: {
   title: string;
   portal: PortalSummary;
   code: string;
+  /** Only known right after the admin typed it */
+  password?: string;
   onDone: () => void;
 }) {
   const [note, setNote] = useState<string | null>(null);
   const { busy, run } = useAction(setNote);
   const url = portalLink(portal);
-  const message = accessMessage(url, code);
+  const message = accessMessage(url, code, password);
   return (
     <PortalDialog title={title}>
       <div className="space-y-4">
@@ -85,20 +90,27 @@ export function AccessCodeDialog({
               {code}
             </dd>
           </div>
+          {password && (
+            <div>
+              <dt className="text-[12px] text-zinc-500">Password</dt>
+              <dd className="font-mono text-[15px] break-all text-zinc-950">{password}</dd>
+            </div>
+          )}
         </dl>
         <p className="text-[13px] text-zinc-600">
-          Share this code with your client. They need it to log in. This code won&apos;t be shown
-          again.
+          {password
+            ? "Share these with your client. Either one logs them in. They won't be shown again."
+            : "Share this code with your client. They need it to log in. This code won't be shown again."}
         </p>
         <div className="flex flex-wrap gap-2">
-          <CopyButton text={() => message} label="Copy URL + Code" className={primary} />
+          <CopyButton text={() => message} label={password ? "Copy All" : "Copy URL + Code"} className={primary} />
           {portal.clientEmail && portal.emailEnabled && (
             <button
               type="button"
               disabled={busy}
               onClick={() =>
                 run(
-                  () => send(adminUrl(portal.id, "/send-code"), "POST", { code }),
+                  () => send(adminUrl(portal.id, "/send-code"), "POST", { code, password }),
                   `Sent to ${portal.clientEmail}`
                 )
               }
@@ -163,7 +175,9 @@ export function RegenerateCode({
           </button>
           <p className="w-full text-[12.5px] text-zinc-600">
             {portal.hasAccessCode
-              ? "The old code stops working and the client is logged out."
+              ? `The old code stops working and the client is logged out.${
+                  portal.hasPassword ? " Their password still works." : ""
+                }`
               : "The link you sent before stops working. The client will need this code."}
           </p>
         </>
@@ -184,5 +198,74 @@ export function RegenerateCode({
         />
       )}
     </>
+  );
+}
+
+/** Sets, changes or removes the password the client can use instead of the code. */
+export function PortalPassword({
+  portal,
+  onChanged,
+  notify,
+}: {
+  portal: PortalSummary;
+  onChanged: () => void;
+  notify: (message: string) => void;
+}) {
+  const [value, setValue] = useState("");
+  const { busy, run } = useAction(notify);
+
+  const save = async (password: string | null) => {
+    const problem = password === null ? null : passwordError(password);
+    if (problem) return notify(problem);
+    const ok = await run(
+      () => send(adminUrl(portal.id), "PATCH", { password }),
+      password === null ? "Password removed" : "Password saved"
+    );
+    if (!ok) return;
+    setValue("");
+    onChanged();
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(cleanPassword(value));
+      }}
+      className="space-y-3"
+    >
+      <Labelled label={portal.hasPassword ? "New password" : "Password (at least 8 characters)"}>
+        <input
+          value={value}
+          maxLength={PASSWORD_MAX}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={(e) => setValue(e.target.value)}
+          className={`${field} font-mono`}
+        />
+      </Labelled>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy || !value.trim()} className={primary}>
+          {portal.hasPassword ? "Change password" : "Set password"}
+        </button>
+        {portal.hasPassword && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save(null)}
+            className={smallButton}
+          >
+            Remove password
+          </button>
+        )}
+      </div>
+      <p className="text-[12.5px] text-zinc-500">
+        {portal.hasPassword
+          ? "A password is set. Changing or removing it logs the client out everywhere. "
+          : "The client can use it instead of the access code. "}
+        Keep your own copy: it cannot be shown again after saving.
+      </p>
+    </form>
   );
 }

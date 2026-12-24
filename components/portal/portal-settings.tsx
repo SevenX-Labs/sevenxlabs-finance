@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RegenerateCode } from "@/components/portal/access-code";
+import { PortalPassword, RegenerateCode } from "@/components/portal/access-code";
 import {
   adminUrl,
   CopyButton,
@@ -76,6 +76,10 @@ export function PortalSettings({
           Only a scrambled copy of the code is stored, so an old one cannot be shown again. If the client lost it,
           make a new one.
         </p>
+      </Panel>
+
+      <Panel title="Client password">
+        <PortalPassword portal={portal} onChanged={onChanged} notify={notify} />
       </Panel>
 
       <Panel title="Details">

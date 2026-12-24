@@ -135,6 +135,7 @@ export async function getPortalData(portal: Portal): Promise<PortalData> {
         title: r.title,
         description: r.description,
         items: r.items as string[],
+        urgent: r.priority === "high",
         status: r.status,
         declineReason: r.declineReason,
         createdAt: r.createdAt.toISOString(),
@@ -268,7 +269,7 @@ function summarise(items: PortalPayment[]) {
   };
 }
 
-/** All that someone without the access code gets to see. */
+/** All that someone who is not logged in gets to see. */
 export async function getClientName(portal: Portal): Promise<string> {
   if (portal.clientName) return portal.clientName;
   const where = { id: portal.collectionId };

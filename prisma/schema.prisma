@@ -296,9 +296,11 @@ model Portal {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   collectionId   String    @unique @map("collection_id")
   userId         String    @map("user_id") @db.Uuid
-  // What a signed-in client's cookie holds. Replaced along with the access code
+  // What a signed-in client's cookie holds. Replaced along with the access code or password
   token          String    @unique
   accessCodeHash String?   @map("access_code_hash")
+  // Optional second way in, chosen by the admin
+  passwordHash   String?   @map("password_hash")
   // Shown instead of the collection's name when set
   clientName     String    @default("") @map("client_name")
   clientEmail    String    @default("") @map("client_email")
@@ -364,6 +366,8 @@ model PortalTaskRequest {
   priority       String   @default("normal")
   status         String   @default("pending_review")
   declineReason  String   @default("") @map("decline_reason")
+  // Array of { path, name }. The two columns below are from when it was one file
+  attachments    Json     @default("[]")
   attachmentPath String?  @map("attachment_path")
   attachmentName String?  @map("attachment_name")
   linkedTaskId   String?  @unique @map("linked_task_id")

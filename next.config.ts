@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // Clients can speak their requests. The last match wins
+        source: "/portal/:path*",
+        headers: [
+          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
+        ],
+      },
     ];
   },
 };

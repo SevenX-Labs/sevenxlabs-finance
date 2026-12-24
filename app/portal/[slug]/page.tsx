@@ -30,7 +30,14 @@ async function PortalContent({ params }: Props) {
     );
   }
   if (!(await hasSession(portal))) {
-    return <CodeEntry slug={portal.slug} name={await getClientName(portal)} />;
+    return (
+      <CodeEntry
+        slug={portal.slug}
+        name={await getClientName(portal)}
+        hasPassword={portal.passwordHash !== null}
+        hasCode={portal.accessCodeHash !== null}
+      />
+    );
   }
 
   const [data, paymentDetails] = await Promise.all([

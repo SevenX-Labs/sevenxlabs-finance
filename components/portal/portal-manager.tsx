@@ -144,6 +144,8 @@ function Overview({
         <p>
           Collection: <span className="text-zinc-900">{portal.collectionName}</span> · Access code:{" "}
           <span className="text-zinc-900">{portal.hasAccessCode ? "set" : "not created yet"}</span>{" "}
+          · Password:{" "}
+          <span className="text-zinc-900">{portal.hasPassword ? "set" : "not set"}</span>{" "}
           · Last visit:{" "}
           <span className="text-zinc-900">
             {portal.lastVisitAt ? getRelativeTime(portal.lastVisitAt) : "never"}

@@ -1,16 +1,17 @@
 import { adminRoute, fail, isUuid } from "@/lib/portal-auth";
-import { redirectToFile } from "@/lib/portal-files";
+import { redirectToFile, requestFiles } from "@/lib/portal-files";
 import { prisma } from "@/lib/prisma";
 
-/** ?request=<id>, ?submission=<id>, ?deliverable=<id> or ?shared=<id> */
+/** ?request=<id>&n=<position>, ?submission=<id>, ?deliverable=<id> or ?shared=<id> */
 export const GET = adminRoute(async (portal, request) => {
-  const [[kind, id] = []] = new URL(request.url).searchParams;
+  const query = new URL(request.url).searchParams;
+  const [[kind, id] = []] = query;
   if (!isUuid(id)) return fail(404, "File not found.");
   const where = { id, portalId: portal.id };
   let file: { path: string | null; name?: string | null } | null = null;
   if (kind === "request") {
     const row = await prisma.portalTaskRequest.findFirst({ where });
-    file = row && { path: row.attachmentPath, name: row.attachmentName };
+    file = (row && requestFiles(row)[Number(query.get("n"))]) ?? null;
   } else if (kind === "deliverable") {
     const row = await prisma.portalDeliverable.findFirst({ where });
     file = row && { path: row.filePath, name: row.fileName };

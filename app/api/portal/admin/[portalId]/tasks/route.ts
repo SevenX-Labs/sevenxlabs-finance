@@ -1,15 +1,23 @@
 import { cleanText, LIMITS, pick, REQUEST_FLOW, REQUEST_STATUS_IDS } from "@/lib/portal";
 import { adminRoute, fail, isUuid, readBody, reply } from "@/lib/portal-auth";
+import { requestFiles } from "@/lib/portal-files";
 import { notifyRequestStatus } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 export const GET = adminRoute(async (portal) =>
   reply(
-    await prisma.portalTaskRequest.findMany({
-      where: { portalId: portal.id },
-      orderBy: { createdAt: "desc" },
-      omit: { attachmentPath: true },
-    })
+    (
+      await prisma.portalTaskRequest.findMany({
+        where: { portalId: portal.id },
+        orderBy: { createdAt: "desc" },
+      })
+    ).map(({ attachments, attachmentPath, attachmentName, ...rest }) => ({
+      ...rest,
+      // Names only: the file route finds the path by position
+      attachmentNames: requestFiles({ attachments, attachmentPath, attachmentName }).map(
+        (f) => f.name
+      ),
+    }))
   )
 );
 

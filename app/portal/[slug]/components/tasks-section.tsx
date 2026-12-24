@@ -1,12 +1,18 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { formatDay, requestType, type PortalData } from "@/lib/portal";
 import { PRIMARY, SECONDARY } from "../../styles";
 import { Empty, Section } from "./section";
 import { StatusBadge } from "./status-badge";
-import { TaskRequestForm } from "./task-request-form";
+
+/** Loaded when it is opened: voice and file handling are a fair bit of code. */
+const TaskRequestForm = dynamic(
+  () => import("./task-request-form").then((m) => m.TaskRequestForm),
+  { loading: () => <div className="h-96 animate-pulse rounded-lg bg-gray-100" /> }
+);
 
 interface Work {
   id: string;
@@ -120,6 +126,9 @@ export function TasksSection({ data }: { data: PortalData }) {
                   </p>
                 )}
                 <p className="mt-1.5 text-[12px] text-[#666666]">
+                  {request?.urgent && (
+                    <span className="font-medium text-red-700">🔥 Urgent · </span>
+                  )}
                   {request
                     ? `Requested by you · ${formatDay(date)}`
                     : `Updated ${formatDay(date)}`}

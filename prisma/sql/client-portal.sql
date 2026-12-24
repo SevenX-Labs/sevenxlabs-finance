@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS "portal_tokens" (
 ALTER TABLE "portal_tokens" ADD COLUMN IF NOT EXISTS "show_tasks" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "portal_tokens"
   ADD COLUMN IF NOT EXISTS "access_code_hash" TEXT,
+  ADD COLUMN IF NOT EXISTS "password_hash" TEXT,
   ADD COLUMN IF NOT EXISTS "client_name" TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS "client_email" TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS "show_upi" BOOLEAN NOT NULL DEFAULT true,
@@ -118,6 +119,7 @@ CREATE TABLE IF NOT EXISTS "portal_files" (
 );
 
 ALTER TABLE "portal_task_requests" ADD COLUMN IF NOT EXISTS "items" JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE "portal_task_requests" ADD COLUMN IF NOT EXISTS "attachments" JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE "portal_files" ADD COLUMN IF NOT EXISTS "purpose" TEXT NOT NULL DEFAULT 'other'
   CONSTRAINT "portal_files_purpose_check"
   CHECK ("purpose" IN ('brief', 'contract', 'assets', 'report', 'invoice', 'other'));
@@ -297,6 +299,7 @@ VALUES (
   'portal-attachments', 'portal-attachments', false, 10485760,
   ARRAY[
     'image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'application/zip',
+    'audio/webm', 'audio/mp4', 'audio/ogg',
     'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

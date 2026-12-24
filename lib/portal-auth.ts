@@ -5,10 +5,12 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { Portal } from "@/lib/generated/prisma/client";
 import { authorize, type AuthContext } from "@/lib/auth/guard";
-import type { PortalAction, PortalPermission } from "@/lib/portal";
+import { passwordError, type PortalAction, type PortalPermission } from "@/lib/portal";
+import { PORTAL_COOKIE, TOKEN } from "@/lib/portal-cookie";
 import { prisma } from "@/lib/prisma";
 
-const TOKEN = /^[A-Za-z0-9_-]{16}$/;
+export { withSession } from "@/lib/portal-cookie";
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const createToken = () => randomBytes(16).toString("base64url").slice(0, 16);
@@ -17,11 +19,11 @@ export const createToken = () => randomBytes(16).toString("base64url").slice(0, 
 export const isUuid = (v: unknown): v is string =>
   typeof v === "string" && UUID.test(v);
 
-// ─── Access codes ────────────────────────────────────────────────────────────
+// ─── Access codes and passwords ──────────────────────────────────────────────
 
 /** No 0/O or 1/I/L, which people mix up when reading a code out. */
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const hash = promisify(scrypt) as (code: string, salt: string, size: number) => Promise<Buffer>;
+const hash = promisify(scrypt) as (secret: string, salt: string, size: number) => Promise<Buffer>;
 
 export const createAccessCode = () =>
   Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
@@ -30,43 +32,31 @@ export const createAccessCode = () =>
 export const normaliseCode = (value: unknown) =>
   typeof value === "string" ? value.toUpperCase().replace(/[\s-]/g, "").slice(0, 20) : "";
 
-export async function hashAccessCode(code: string): Promise<string> {
+/** For access codes and passwords alike. */
+export async function hashSecret(secret: string): Promise<string> {
   const salt = randomBytes(16).toString("hex");
-  return `${salt}:${(await hash(code, salt, 32)).toString("hex")}`;
+  return `${salt}:${(await hash(secret, salt, 32)).toString("hex")}`;
 }
 
-export async function isAccessCode(code: string, stored: string | null): Promise<boolean> {
+async function matches(secret: string, stored: string | null): Promise<boolean> {
   const [salt, expected] = stored?.split(":") ?? [];
-  if (!salt || !expected || code.length !== 6) return false;
-  return timingSafeEqual(await hash(code, salt, 32), Buffer.from(expected, "hex"));
+  if (!salt || !expected) return false;
+  return timingSafeEqual(await hash(secret, salt, 32), Buffer.from(expected, "hex"));
 }
+
+export const isAccessCode = async (code: string, stored: string | null) =>
+  code.length === 6 && matches(code, stored);
+
+export const isPassword = async (password: string, stored: string | null) =>
+  passwordError(password) === null && matches(password, stored);
 
 /** A new code. The new token signs out everyone who used the old one. */
 export async function newAccess() {
   const code = createAccessCode();
-  return { code, data: { accessCodeHash: await hashAccessCode(code), token: createToken() } };
+  return { code, data: { accessCodeHash: await hashSecret(code), token: createToken() } };
 }
 
 // ─── Client sessions ─────────────────────────────────────────────────────────
-
-const PORTAL_COOKIE = "sx_portal_token";
-const SESSION_SECONDS = 30 * 24 * 60 * 60;
-
-/**
- * Two cookies of the same name, one for the page and one for its API. The paths
- * keep portals apart, so opening one does not sign you out of another.
- */
-export function withSession(response: Response, slug: string, token: string | null) {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  const age = token ? SESSION_SECONDS : 0;
-  for (const path of [`/portal/${slug}`, `/api/portal/${slug}`]) {
-    response.headers.append(
-      "Set-Cookie",
-      `${PORTAL_COOKIE}=${token ?? ""}; Path=${path}; Max-Age=${age}; HttpOnly; SameSite=Lax${secure}`
-    );
-  }
-  return response;
-}
 
 export const isAvailable = (portal: Portal) =>
   portal.isActive && (portal.expiresAt === null || portal.expiresAt > new Date());
@@ -74,7 +64,7 @@ export const isAvailable = (portal: Portal) =>
 export const findPortalBySlug = (slug: string) =>
   /^[a-z0-9-]{3,50}$/.test(slug) ? prisma.portal.findUnique({ where: { slug } }) : null;
 
-/** True when this browser entered the portal's current access code. */
+/** True when this browser signed in with the portal's current code or password. */
 export async function hasSession(portal: Portal): Promise<boolean> {
   return isToken((await cookies()).get(PORTAL_COOKIE)?.value, portal);
 }
@@ -145,7 +135,7 @@ export function clientRoute(
     try {
       const portal = await findPortalBySlug((await context.params).slug);
       if (!portal || !(await hasSession(portal))) {
-        return fail(401, "Please reload the page and enter your access code again.");
+        return fail(401, "Please reload the page and log in again.");
       }
       if (!isAvailable(portal)) return fail(403, "This portal is paused.");
       if (!permissions.every((p) => portal[p])) {

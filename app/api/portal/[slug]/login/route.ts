@@ -1,10 +1,11 @@
 import { requestMeta } from "@/lib/audit";
-import { portalPath } from "@/lib/portal";
+import { cleanPassword, portalPath } from "@/lib/portal";
 import {
   fail,
   findPortalBySlug,
   isAccessCode,
   isAvailable,
+  isPassword,
   isToken,
   normaliseCode,
   readBody,
@@ -18,7 +19,7 @@ type Context = { params: Promise<{ slug: string }> };
 
 const MINUTES = 15;
 
-/** Trades the access code for a 30-day session. */
+/** Trades the password or access code for a session. */
 export async function POST(request: Request, { params }: Context) {
   try {
     const portal = await findPortalBySlug((await params).slug);
@@ -34,9 +35,16 @@ export async function POST(request: Request, { params }: Context) {
     ) {
       return fail(429, "Too many attempts. Please try again in 15 minutes.");
     }
-    const code = normaliseCode((await readBody(request)).code);
-    if (!(await isAccessCode(code, portal.accessCodeHash))) {
-      return fail(401, "Invalid code. Please check with SevenX Labs.");
+    const body = await readBody(request);
+    const byPassword = body.password !== undefined;
+    const valid = byPassword
+      ? await isPassword(cleanPassword(body.password), portal.passwordHash)
+      : await isAccessCode(normaliseCode(body.code), portal.accessCodeHash);
+    if (!valid) {
+      return fail(
+        401,
+        `${byPassword ? "Wrong password" : "Invalid code"}. Please check with SevenX Labs.`
+      );
     }
     await prisma.portalRateLimit.deleteMany({ where: { key: mine } });
     return withSession(reply({ ok: true }), portal.slug, portal.token);
@@ -48,7 +56,7 @@ export async function POST(request: Request, { params }: Context) {
 
 /**
  * ?key=<token>: links sent before access codes existed. They work until the
- * portal gets its first code.
+ * portal gets its first code or password.
  */
 export async function GET(request: Request, { params }: Context) {
   const { slug } = await params;
@@ -59,7 +67,7 @@ export async function GET(request: Request, { params }: Context) {
   try {
     const portal = await findPortalBySlug(slug);
     const key = new URL(request.url).searchParams.get("key");
-    return portal && !portal.accessCodeHash && isToken(key, portal)
+    return portal && !portal.accessCodeHash && !portal.passwordHash && isToken(key, portal)
       ? withSession(response, portal.slug, portal.token)
       : response;
   } catch (error) {

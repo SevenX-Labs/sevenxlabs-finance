@@ -27,12 +27,13 @@ export function toSummary(
   portal: Prisma.PortalGetPayload<{ include: typeof PORTAL_SUMMARY }>
 ) {
   // Never sent to a browser: they open the portal
-  const { collection, _count, activity, userId, token, accessCodeHash, ...rest } = portal;
+  const { collection, _count, activity, userId, token, accessCodeHash, passwordHash, ...rest } = portal;
   void userId;
   void token;
   return {
     ...rest,
     hasAccessCode: accessCodeHash !== null,
+    hasPassword: passwordHash !== null,
     emailEnabled: emailEnabled(),
     name: portal.clientName || collection.name,
     collectionName: collection.name,

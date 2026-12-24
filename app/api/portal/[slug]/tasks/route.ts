@@ -1,4 +1,11 @@
-import { cleanText, LIMITS, pick, REQUEST_PRIORITIES, REQUEST_TYPE_IDS } from "@/lib/portal";
+import {
+  cleanText,
+  LIMITS,
+  pick,
+  REQUEST_PRIORITIES,
+  REQUEST_TYPE_IDS,
+  untitledRequest,
+} from "@/lib/portal";
 import {
   clientRoute,
   fail,
@@ -18,21 +25,31 @@ export const GET = clientRoute(["allowTaskRequests"], async (portal) =>
 
 export const POST = clientRoute(["allowTaskRequests"], async (portal, request) => {
   const body = await readBody(request);
-  const title = cleanText(body.title, LIMITS.title);
+  const type = pick(REQUEST_TYPE_IDS, body.type) ?? "other";
+  const uploads: unknown[] = Array.isArray(body.attachments) ? body.attachments : [];
+  // A screenshot or voice note can speak for itself
+  const title =
+    cleanText(body.title, LIMITS.title) || (uploads.length > 0 ? untitledRequest(type) : "");
   if (!title) return fail(400, "Please enter a title.");
   const items = (Array.isArray(body.items) ? body.items : [])
     .slice(0, LIMITS.items)
     .map((item) => cleanText(item, LIMITS.item))
     .filter(Boolean);
-  if (items.length === 0) return fail(400, "Please add at least one item.");
+  if (items.length === 0 && uploads.length === 0) return fail(400, "Please add at least one item.");
+  if (uploads.length > LIMITS.attachments) {
+    return fail(400, `You can attach up to ${LIMITS.attachments} files.`);
+  }
   if (!(await withinRateLimit(`${portal.id}:task`, 10))) return tooMany();
 
-  const file = body.attachment
-    ? await acceptUpload(portal, "tasks", body.attachment)
-    : null;
-  if (file === undefined) return fail(400, "That file could not be used. Try another one.");
+  const files = await Promise.all(
+    uploads.map(async (upload) => ({ upload, file: await acceptUpload(portal, "tasks", upload) }))
+  );
+  const bad = files.find((f) => !f.file);
+  if (bad) {
+    const name = cleanText((bad.upload as { name?: unknown } | null)?.name, 200);
+    return fail(400, `${name ? `“${name}”` : "A file"} could not be used. Please remove it.`);
+  }
 
-  const type = pick(REQUEST_TYPE_IDS, body.type) ?? "other";
   const { id } = await prisma.portalTaskRequest.create({
     data: {
       portalId: portal.id,
@@ -40,8 +57,9 @@ export const POST = clientRoute(["allowTaskRequests"], async (portal, request) =
       title,
       items,
       priority: pick(REQUEST_PRIORITIES, body.priority) ?? "normal",
-      attachmentPath: file?.path,
-      attachmentName: file?.name,
+      attachments: files.flatMap(({ file }) =>
+        file ? [{ path: file.path, name: file.name }] : []
+      ),
     },
   });
   await logPortalActivity(

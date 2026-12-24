@@ -71,12 +71,16 @@ export const LIMITS = {
   note: 500,
   items: 100,
   item: 300,
+  attachments: 10,
   welcome: 300,
 } as const;
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const IMAGE_ACCEPT = ".png,.jpg,.jpeg,.webp";
+/** Voice notes: what browsers record */
+export const VOICE_ACCEPT = ".webm,.m4a,.ogg";
+export const isVoice = (name: string) => /\.(webm|m4a|ogg)$/i.test(name);
 export const FILE_ACCEPT = `${IMAGE_ACCEPT},.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx`;
 /** The Files section also takes archives. */
 export const SHARED_FILE_ACCEPT = `${FILE_ACCEPT},.zip`;
@@ -121,6 +125,7 @@ export interface PortalData {
         title: string;
         description: string;
         items: string[];
+        urgent: boolean;
         status: string;
         declineReason: string;
         createdAt: string;
@@ -191,6 +196,17 @@ export function slugError(slug: string): string | null {
   return null;
 }
 
+export const PASSWORD_MAX = 100;
+
+/** Spaces around it come from copy and paste, so they never count. */
+export const cleanPassword = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+export function passwordError(password: string): string | null {
+  return password.length < 8 || password.length > PASSWORD_MAX
+    ? `Password must be 8–${PASSWORD_MAX} characters.`
+    : null;
+}
+
 /** Trims, drops control characters and caps the length. Output is escaped by React. */
 export function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
@@ -215,12 +231,12 @@ export function pick<T extends string>(
 export const PORTAL_TABS = ["dashboard", "payments", "tasks", "files", "messages"] as const;
 export type PortalTab = (typeof PORTAL_TABS)[number];
 
-/** The slug is only an address. The access code is what lets a client in. */
+/** The slug is only an address. The access code or password lets a client in. */
 export const portalPath = (slug: string) => `/portal/${slug}`;
 
 /** What the admin sends to the client. */
-export const accessMessage = (url: string, code: string) =>
-  `Your SevenX Portal\nURL: ${url}\nAccess Code: ${code}`;
+export const accessMessage = (url: string, code: string, password = "") =>
+  `Your SevenX Portal\nURL: ${url}\nAccess Code: ${code}${password && `\nPassword: ${password}`}`;
 
 export function formatMoney(amount: number, currency = "INR"): string {
   try {
@@ -246,6 +262,20 @@ const IST = "Asia/Kolkata";
 export function todayIST(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: IST }).format(new Date());
 }
+
+const UNTITLED: Record<RequestType, string> = {
+  bug: "Bug report",
+  feature: "Feature request",
+  change: "Change request",
+  other: "Request",
+};
+/** For requests sent as just a screenshot or voice note: "Change request — 24 Dec". */
+export const untitledRequest = (type: RequestType) =>
+  `${UNTITLED[type]} — ${new Date().toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: IST,
+  })}`;
 
 /** For calendar dates, which are stored as noon or midnight UTC. */
 export function formatDay(iso: string): string {

@@ -1,3 +1,4 @@
+import { LIMITS } from "@/lib/portal";
 import { clientRoute, fail, readBody, reply, tooMany, withinRateLimit } from "@/lib/portal-auth";
 import { createUpload } from "@/lib/portal-files";
 
@@ -17,7 +18,9 @@ export const POST = clientRoute([], async (portal, request) => {
   const allowed =
     folder === "files"
       ? await withinRateLimit(`${portal.id}:files`, 20)
-      : await withinRateLimit(`${portal.id}:upload`, 5);
+      : folder === "tasks"
+        ? await withinRateLimit(`${portal.id}:task-files`, 10 * LIMITS.attachments)
+        : await withinRateLimit(`${portal.id}:upload`, 5);
   if (!allowed) return tooMany();
   const upload = await createUpload(portal, folder, body);
   return "error" in upload ? fail(400, upload.error) : reply(upload);
