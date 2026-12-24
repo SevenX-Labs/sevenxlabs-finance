@@ -1,5 +1,5 @@
 import "server-only";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requestMeta } from "@/lib/audit";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -95,17 +95,14 @@ export async function authorize(
       return deny(423, "vault_locked", "Vault is locked.");
     }
     if (Date.now() - session.lastActiveAt.getTime() > TOUCH_INTERVAL_MS) {
-      const lastActiveAt = new Date();
-      await prisma.userSession.update({
-        where: { id: sessionId },
-        data: { lastActiveAt },
-      });
-      if (deviceId) {
-        await prisma.trustedDevice.updateMany({
-          where: { id: deviceId },
-          data: { lastActiveAt },
-        });
-      }
+      const data = { lastActiveAt: new Date() };
+      // Nobody waits for this, so it runs once the response is on its way
+      after(() =>
+        Promise.all([
+          prisma.userSession.updateMany({ where: { id: sessionId }, data }),
+          deviceId && prisma.trustedDevice.updateMany({ where: { id: deviceId }, data }),
+        ]).catch((error) => console.error("Session touch failed:", error))
+      );
     }
 
     const amr = (claims.amr ?? []) as (string | { timestamp?: number })[];
