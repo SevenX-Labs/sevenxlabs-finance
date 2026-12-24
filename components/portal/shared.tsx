@@ -15,6 +15,8 @@ export interface PortalSummary extends Record<PortalPermission, boolean> {
   collectionName: string;
   /** False until the client has registered */
   hasPassword: boolean;
+  /** When they did. Null too if the admin chose the password for them */
+  claimedAt: string | null;
   /** What their link needs until then */
   setupKey: string | null;
   /** Whether the server can send email */
@@ -218,6 +220,15 @@ export function PortalStateTag({ portal }: { portal: PortalSummary }) {
   if (!portal.isActive) return <Tag>Paused</Tag>;
   if (isExpired(portal)) return <Tag tone="red">Expired</Tag>;
   return <Tag tone="green">Active</Tag>;
+}
+
+/** Whether the client can log in yet. */
+export function ClaimTag({ portal }: { portal: PortalSummary }) {
+  return portal.hasPassword ? (
+    <Tag tone="green">Active</Tag>
+  ) : (
+    <Tag tone="amber">Not claimed yet</Tag>
+  );
 }
 
 /** Asks for a reason before declining or rejecting. */

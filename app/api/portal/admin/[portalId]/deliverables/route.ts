@@ -3,6 +3,7 @@ import { cleanText, LIMITS } from "@/lib/portal";
 import { syncRequestWithTask } from "@/lib/portal-admin";
 import { adminRoute, fail, isUuid, readBody, reply } from "@/lib/portal-auth";
 import { acceptUpload, removeFiles } from "@/lib/portal-files";
+import { notifyClient } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 /** What is shared, with feedback, plus finished tasks that could be shared. */
@@ -33,6 +34,19 @@ const find = (portal: Portal, id: unknown) =>
     ? prisma.portalDeliverable.findFirst({ where: { id, portalId: portal.id } })
     : null;
 
+/** Only finished work: there is nothing to look at before that. */
+function announce(portal: Portal, title: string, note: string, request: Request) {
+  if (!portal.showDeliverables) return;
+  notifyClient(portal, "dashboard", new URL(request.url).origin, {
+    heading: `Ready for you: ${title}`,
+    lines: [
+      `“${title}” is ready.${portal.allowFeedback ? " You can approve it or ask for changes in your portal." : ""}`,
+      ...(note ? [note] : []),
+    ],
+    action: "Take a look",
+  });
+}
+
 export const POST = adminRoute(async (portal, request) => {
   const body = await readBody(request);
   const task = body.taskId
@@ -51,7 +65,7 @@ export const POST = adminRoute(async (portal, request) => {
     ? await acceptUpload(portal, "deliverables", body.attachment)
     : null;
   if (file === undefined) return fail(400, "That file could not be used. Try another one.");
-  const { id } = await prisma.portalDeliverable.create({
+  const { id, status, note } = await prisma.portalDeliverable.create({
     data: {
       portalId: portal.id,
       taskId: task?.id,
@@ -64,6 +78,7 @@ export const POST = adminRoute(async (portal, request) => {
       note: cleanText(body.note, LIMITS.note),
     },
   });
+  if (status === "completed") announce(portal, title, note, request);
   return reply({ id }, 201);
 });
 
@@ -105,6 +120,7 @@ export const PATCH = adminRoute(async (portal, request) => {
     },
   });
   if (file) await removeFiles([item.filePath]);
+  announce(portal, item.title, item.note, request);
   return reply({ ok: true });
 });
 

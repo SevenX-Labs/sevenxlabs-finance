@@ -75,11 +75,11 @@ export const POST = clientRoute(["allowTaskRequests"], async (portal, request) =
   notifyAdmin(
     `${urgentTag}New ${type} request from ${clientLabel}: ${title}`,
     [
-      `Client: ${clientLabel}`,
-      `Type: ${type}${priority === "high" ? " (Urgent)" : ""}`,
-      `Title: ${title}`,
-      ...(items.length > 0 ? [`Items (${items.length}): ${items.join(" · ")}`] : []),
-      ...(files.length > 0 ? [`Attachments: ${files.length} file(s)`] : []),
+      ["Client", clientLabel],
+      ["Type", `${type}${priority === "high" ? " (Urgent)" : ""}`],
+      ["Title", title],
+      ...(items.length > 0 ? [["Items", items.join("\n")] as const] : []),
+      ...(files.length > 0 ? [["Attachments", String(files.length)] as const] : []),
     ],
     { label: "Open SevenX Workspace", url: `${origin}/` }
   );

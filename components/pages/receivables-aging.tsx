@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check, CheckCheck, MessageSquare } from "lucide-react";
+import { Calendar, Check, CheckCheck, Mail, MessageSquare } from "lucide-react";
 import type { Invoice } from "@/types/finance";
 import { formatINR } from "@/lib/format";
+import { PaymentReminderModal } from "@/components/portal/payment-reminder";
 import { Card } from "@/components/ui/card";
 
 interface ReceivablesAgingProps {
   invoices: Invoice[];
   onMarkPaid: (id: string) => void;
+  onShowToast: (message: string) => void;
 }
 
 interface ClientGroup {
@@ -63,8 +65,11 @@ function getAgingBadge(days: number): {
 export function ReceivablesAging({
   invoices,
   onMarkPaid,
+  onShowToast,
 }: ReceivablesAgingProps) {
   const [copiedClient, setCopiedClient] = useState<string | null>(null);
+
+  const [reminding, setReminding] = useState<ClientGroup | null>(null);
 
   const unpaid = invoices.filter((i) => i.status === "Unpaid");
 
@@ -224,6 +229,14 @@ export function ReceivablesAging({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setReminding(group)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-[12.5px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Send Email Reminder
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleMarkAllPaid(group)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-[12.5px] font-semibold text-white transition-colors hover:bg-zinc-800"
                 >
@@ -361,6 +374,21 @@ export function ReceivablesAging({
           </Card>
         )}
       </div>
+
+      {reminding && (
+        <PaymentReminderModal
+          client={reminding.client}
+          kind="invoiceIds"
+          items={reminding.invoices.map((i) => ({
+            id: i.id,
+            label: `${i.invoiceNumber} · ${i.description}`,
+            amount: i.amount,
+            dueDate: i.dueAt,
+          }))}
+          onClose={() => setReminding(null)}
+          notify={onShowToast}
+        />
+      )}
     </div>
   );
 }

@@ -82,6 +82,7 @@ export const PATCH = adminRoute(async (portal, request, auth) => {
     const problem = body.password === null ? null : passwordError(password);
     if (problem) return fail(400, problem);
     data.passwordHash = body.password === null ? null : await hashPassword(password);
+    if (body.password === null) data.claimedAt = null;
     // Ends every session and any link that was sent to register
     data.token = createToken();
   }

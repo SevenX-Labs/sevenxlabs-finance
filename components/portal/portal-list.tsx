@@ -6,6 +6,7 @@ import { CreatePortalModal } from "@/components/portal/create-portal-modal";
 import {
   adminUrl,
   CopyButton,
+  ClaimTag,
   Placeholder,
   portalLink,
   PortalStateTag,
@@ -67,6 +68,8 @@ export function PortalList({
                 <h3 className="min-w-0 text-[15px] font-semibold break-words text-zinc-950">
                   {p.name}
                 </h3>
+                {/* One "Active" is enough: the second only says when it is not */}
+                {!p.hasPassword && <ClaimTag portal={p} />}
                 <PortalStateTag portal={p} />
               </div>
               <p className="mt-0.5 font-mono text-[12px] break-all text-zinc-500">

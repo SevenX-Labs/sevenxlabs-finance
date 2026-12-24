@@ -28,7 +28,7 @@ export const POST = clientRoute(["allowMessages"], async (portal, request) => {
   const origin = new URL(request.url).origin;
   notifyAdmin(
     `New message from ${clientLabel}`,
-    [`Client: ${clientLabel}`, `Message: ${message}`],
+    [["Client", clientLabel], ["Message", message]],
     { label: "Reply in Workspace", url: `${origin}/` }
   );
   return reply({ id }, 201);

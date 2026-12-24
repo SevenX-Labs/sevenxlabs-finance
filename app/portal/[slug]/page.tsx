@@ -42,6 +42,7 @@ async function PortalContent({ params, searchParams }: Props) {
       <SetupForm
         slug={portal.slug}
         name={await getClientName(portal)}
+        clientName={portal.clientName}
         email={portal.clientEmail}
         setupKey={portal.token}
       />

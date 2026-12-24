@@ -41,6 +41,7 @@ export type AuditAction =
   | "portal.deleted"
   | "portal.payment.verified"
   | "portal.payment.rejected"
+  | "payment.reminder.sent"
   | "payment_info.updated";
 
 export async function requestMeta() {

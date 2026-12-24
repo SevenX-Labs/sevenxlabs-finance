@@ -711,6 +711,7 @@ export function DashboardShell() {
           <ReceivablesAging
             invoices={invoices}
             onMarkPaid={handleMarkPaid}
+            onShowToast={showToast}
           />
         );
       case "clients":

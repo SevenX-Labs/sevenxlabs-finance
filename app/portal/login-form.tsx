@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   cleanPassword,
+  LIMITS,
   PASSWORD_HINT,
   PASSWORD_MAX,
   passwordError,
@@ -46,22 +47,25 @@ function enter(slug: string, remember: boolean) {
 export function SetupForm({
   slug,
   name,
+  clientName,
   email,
   setupKey,
 }: {
   slug: string;
   name: string;
+  clientName: string;
   /** What the admin already knows, if anything */
   email: string;
   setupKey: string;
 }) {
   return (
-    <PortalCard title="Welcome" text={`Choose how you log in to the ${name} portal.`}>
+    <PortalCard title="Set up your portal access" text={`Choose how you log in to the ${name} portal.`}>
       <Credentials
+        name={clientName}
         email={email}
         askEmail
         isNew
-        action="Create my login"
+        action="Create Access & Enter Portal"
         submit={(values) =>
           send(`/api/portal/${slug}/setup`, "POST", { ...values, key: setupKey })
         }
@@ -100,6 +104,7 @@ export function LoginForm({
 }
 
 function Credentials({
+  name: knownName = "",
   email: knownEmail = "",
   askEmail,
   isNew = false,
@@ -107,11 +112,13 @@ function Credentials({
   submit,
   onDone,
 }: {
+  name?: string;
   email?: string;
   askEmail: boolean;
   isNew?: boolean;
   action: string;
   submit: (values: {
+    name: string;
     email: string;
     password: string;
     remember: boolean;
@@ -119,8 +126,10 @@ function Credentials({
   onDone: (remember: boolean) => void;
 }) {
   const passwordInput = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState(knownName);
   const [email, setEmail] = useState(knownEmail);
   const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [visible, setVisible] = useState(false);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,9 +139,12 @@ function Credentials({
     e.preventDefault();
     const problem = isNew ? passwordError(cleanPassword(password)) : null;
     if (problem) return setError(problem);
+    if (isNew && cleanPassword(password) !== cleanPassword(repeat)) {
+      return setError("The two passwords are not the same.");
+    }
     setBusy(true);
     setError(null);
-    const res = await submit({ email, password, remember });
+    const res = await submit({ name, email, password, remember });
     if (res.ok) return onDone(remember); // stays busy while the page loads
     setError(res.error);
     setBusy(false);
@@ -142,8 +154,21 @@ function Credentials({
 
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4 text-left">
+      {isNew && (
+        <Field id="name" label="Your name or company (optional)">
+          <input
+            id="name"
+            name="name"
+            autoComplete="organization"
+            maxLength={LIMITS.name}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={INPUT}
+          />
+        </Field>
+      )}
       {askEmail && (
-        <Field id="email" label="Email">
+        <Field id="email" label={isNew ? "Your email" : "Email"}>
           <input
             id="email"
             type="email"
@@ -158,7 +183,7 @@ function Credentials({
           />
         </Field>
       )}
-      <Field id="password" label={isNew ? "Choose a password" : "Password"}>
+      <Field id="password" label={isNew ? "Create a password" : "Password"}>
         <div className={`relative ${error ? "animate-shake" : ""}`}>
           <input
             ref={passwordInput}
@@ -192,6 +217,22 @@ function Credentials({
           </p>
         )}
       </Field>
+      {isNew && (
+        <Field id="repeat" label="Confirm password">
+          <input
+            id="repeat"
+            type={visible ? "text" : "password"}
+            required
+            autoComplete="new-password"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={PASSWORD_MAX}
+            value={repeat}
+            onChange={(e) => setRepeat(e.target.value)}
+            className={INPUT}
+          />
+        </Field>
+      )}
       <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
         <input
           type="checkbox"

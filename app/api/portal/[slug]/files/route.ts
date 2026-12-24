@@ -7,8 +7,9 @@ import {
   tooMany,
   withinRateLimit,
 } from "@/lib/portal-auth";
-import { listSharedFiles } from "@/lib/portal-data";
+import { getClientName, listSharedFiles } from "@/lib/portal-data";
 import { addSharedFile, deleteSharedFile } from "@/lib/portal-files";
+import { notifyAdmin } from "@/lib/portal-notify";
 
 export const GET = clientRoute(["showFiles"], async (portal) =>
   reply(await listSharedFiles(portal.id))
@@ -19,6 +20,16 @@ export const POST = clientRoute(["showFiles"], async (portal, request) => {
   const file = await addSharedFile(portal, "client", await readBody(request));
   if (!file) return fail(400, "That file could not be used. Try another one.");
   await logPortalActivity(portal.id, "uploaded_file", { title: file.fileName });
+  const client = await getClientName(portal);
+  notifyAdmin(
+    `${client} shared a file: ${file.fileName}`,
+    [
+      ["Client", client],
+      ["File", file.fileName],
+      ...(file.note ? [["Note", file.note] as const] : []),
+    ],
+    { label: "Open SevenX Workspace", url: `${new URL(request.url).origin}/` }
+  );
   return reply({ id: file.id }, 201);
 });
 

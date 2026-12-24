@@ -9,6 +9,8 @@ import {
   tooMany,
   withinRateLimit,
 } from "@/lib/portal-auth";
+import { getClientName } from "@/lib/portal-data";
+import { notifyAdmin } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 export const POST = clientRoute(
@@ -42,6 +44,18 @@ export const POST = clientRoute(
       portal.id,
       type === "approved" ? "approved_deliverable" : "requested_changes",
       { title }
+    );
+    const client = await getClientName(portal);
+    notifyAdmin(
+      type === "approved"
+        ? `${client} approved: ${title}`
+        : `${client} asked for changes: ${title}`,
+      [
+        ["Client", client],
+        ["Deliverable", title],
+        ...(comment ? [["Comment", comment] as const] : []),
+      ],
+      { label: "Open SevenX Workspace", url: `${new URL(request.url).origin}/` }
     );
     return reply({ ok: true }, 201);
   }

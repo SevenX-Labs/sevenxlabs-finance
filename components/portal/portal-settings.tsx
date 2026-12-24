@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PortalPassword, ResetLogin } from "@/components/portal/portal-access";
 import {
   adminUrl,
+  ClaimTag,
   CopyButton,
   field,
   Labelled,
@@ -15,6 +16,7 @@ import {
 import { dangerButton, Panel, SelectRow, smallButton } from "@/components/settings/ui";
 import { Toggle } from "@/components/ui/toggle";
 import {
+  formatMoment,
   LIMITS,
   PORTAL_PERMISSIONS,
   slugError,
@@ -22,6 +24,7 @@ import {
   type PortalPermission,
 } from "@/lib/portal";
 import { send } from "@/lib/portal-client";
+import { getRelativeTime } from "@/lib/workspace-helpers";
 
 const PAYMENT_DISPLAY: readonly PortalPermission[] = ["showUpi", "showBank"];
 
@@ -50,7 +53,7 @@ export function PortalSettings({
   const saveText = () => {
     const problem = slugError(slug);
     if (problem) return notify(problem);
-    void save({ slug, clientName, clientEmail, welcomeMessage });
+    void save({ slug, clientName, welcomeMessage });
   };
 
   const toggles = (keys: readonly PortalPermission[]) =>
@@ -66,7 +69,56 @@ export function PortalSettings({
 
   return (
     <div className="space-y-5">
-      <Panel title="Link and login">
+      <Panel title="Client access">
+        <dl className="grid gap-3 text-[13px] sm:grid-cols-3">
+          <div>
+            <dt className="mb-1 text-zinc-500">Status</dt>
+            <dd>
+              <ClaimTag portal={portal} />
+            </dd>
+          </div>
+          <div>
+            <dt className="mb-1 text-zinc-500">Set up on</dt>
+            <dd className="text-zinc-900">
+              {portal.claimedAt
+                ? formatMoment(portal.claimedAt)
+                : portal.hasPassword
+                  ? "Password set by you"
+                  : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="mb-1 text-zinc-500">Last visit</dt>
+            <dd className="text-zinc-900">
+              {portal.lastVisitAt ? getRelativeTime(portal.lastVisitAt) : "Not visited yet"}
+            </dd>
+          </div>
+        </dl>
+        <Labelled label="Registered email (for logging in on a new device, updates and payment reminders)">
+          <input
+            type="email"
+            value={clientEmail}
+            maxLength={200}
+            autoComplete="off"
+            onChange={(e) => setClientEmail(e.target.value)}
+            className={field}
+          />
+        </Labelled>
+        {clientEmail !== portal.clientEmail && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save({ clientEmail })}
+            className={primary}
+          >
+            Save email
+          </button>
+        )}
+        {!portal.emailEnabled && (
+          <p className="text-[12.5px] text-amber-700">
+            Emails are off until RESEND_API_KEY and RESEND_FROM are set on the server.
+          </p>
+        )}
         <p className="font-mono text-[12.5px] break-all text-zinc-700">{portalLink(portal)}</p>
         <div className="flex flex-wrap gap-2">
           <CopyButton text={() => portalLink(portal)} label="Copy URL" />
@@ -93,21 +145,6 @@ export function PortalSettings({
             className={field}
           />
         </Labelled>
-        <Labelled label="Client email (for logging in on a new device, and for updates)">
-          <input
-            type="email"
-            value={clientEmail}
-            maxLength={200}
-            autoComplete="off"
-            onChange={(e) => setClientEmail(e.target.value)}
-            className={field}
-          />
-        </Labelled>
-        {!portal.emailEnabled && (
-          <p className="text-[12.5px] text-amber-700">
-            Emails are off until RESEND_API_KEY and RESEND_FROM are set on the server.
-          </p>
-        )}
         <Labelled label="Slug (changing it breaks links you already sent)">
           <input
             value={slug}
@@ -131,7 +168,6 @@ export function PortalSettings({
             busy ||
             (slug === portal.slug &&
               clientName === portal.clientName &&
-              clientEmail === portal.clientEmail &&
               welcomeMessage === portal.welcomeMessage)
           }
           onClick={saveText}

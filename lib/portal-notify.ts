@@ -1,8 +1,23 @@
 import "server-only";
 import { after } from "next/server";
 import { sendNotification } from "web-push";
+import {
+  buildAdminAlertEmail,
+  buildClientUpdateEmail,
+  buildPaymentReceiptEmail,
+  buildPaymentReminderEmail,
+  type EmailContent,
+  type ReminderInvoice,
+} from "@/lib/email-templates";
 import type { Portal } from "@/lib/generated/prisma/client";
-import { portalPath, REQUEST_STATUSES, type RequestStatus } from "@/lib/portal";
+import {
+  formatMoney,
+  portalPath,
+  REQUEST_STATUSES,
+  type PortalTab,
+  type RequestStatus,
+} from "@/lib/portal";
+import { isAvailable } from "@/lib/portal-auth";
 import { prisma } from "@/lib/prisma";
 
 /** Email needs both. RESEND_FROM must be on a domain verified with Resend. */
@@ -21,24 +36,17 @@ export function isPushEndpoint(value: unknown): value is string {
   return url.protocol === "https:" && !url.port && PUSH_HOSTS.test(url.hostname);
 }
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** Plain paragraphs, with an optional button. Returns false when it failed. */
+/** A simple email with a button, unless `content` is given. Returns false when it failed. */
 export async function sendEmail(
   to: string,
   subject: string,
   lines: string[],
-  link: { label: string; url: string }
+  link: { label: string; url: string } | null,
+  content?: EmailContent
 ): Promise<boolean> {
   if (!emailEnabled() || !to) return false;
-  const html = `<div style="font-family:sans-serif;font-size:15px;line-height:1.6;color:#111">${lines
-    .map((l) => `<p>${escapeHtml(l)}</p>`)
-    .join("")}<p><a href="${escapeHtml(
-    link.url
-  )}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#2563eb;color:#fff;text-decoration:none">${escapeHtml(
-    link.label
-  )}</a></p></div>`;
+  const { html, text } =
+    content ?? buildClientUpdateEmail({ heading: subject, bodyLines: lines, link });
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -46,9 +54,9 @@ export async function sendEmail(
       body: JSON.stringify({
         from: RESEND_FROM,
         to: [to],
-        subject,
+        subject: subject.replace(/\s+/g, " ").slice(0, 200),
         html,
-        text: [...lines, link.url].join("\n\n"),
+        text,
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -131,19 +139,177 @@ export function notifyRequestStatus(
   });
 }
 
-/** Sends an email alert to the agency owner (`ADMIN_NOTIFY_EMAIL`) after response. */
+/** Emails the agency owner (`ADMIN_NOTIFY_EMAIL`), once the response has been sent. */
 export function notifyAdmin(
   subject: string,
-  lines: string[],
-  link: { label: string; url: string }
+  rows: readonly (readonly [string, string])[],
+  link: { label: string; url: string },
+  subtitle?: string
 ) {
   const to = ADMIN_NOTIFY_EMAIL?.trim();
   if (!to || !emailEnabled()) return;
-  after(async () => {
-    try {
-      await sendEmail(to, subject, lines, link);
-    } catch (error) {
-      console.error("Admin notification failed:", error);
-    }
+  after(() =>
+    sendEmail(
+      to,
+      subject,
+      [],
+      null,
+      buildAdminAlertEmail({
+        title: subject,
+        subtitle,
+        rows,
+        ctaLabel: link.label,
+        ctaUrl: link.url,
+      })
+    )
+  );
+}
+
+/**
+ * The address of one of the portal's pages, for an email to `to`. Until the
+ * client registers it needs their key, which only their own address may get.
+ * Null when the link would not work.
+ */
+function clientLink(portal: Portal, tab: PortalTab, origin: string, to = portal.clientEmail) {
+  if (!isAvailable(portal)) return null;
+  const registered = portal.passwordHash !== null;
+  if (!registered && to.toLowerCase() !== portal.clientEmail.toLowerCase()) return null;
+  const url = new URL(portalPath(portal.slug, registered ? null : portal.token), origin);
+  if (tab !== "dashboard") url.searchParams.set("tab", tab);
+  return url.href;
+}
+
+/** Emails the client about something new in their portal, once the response has been sent. */
+export function notifyClient(
+  portal: Portal,
+  tab: PortalTab,
+  origin: string,
+  { heading, lines, action }: { heading: string; lines: string[]; action: string }
+) {
+  const url = portal.clientEmail && emailEnabled() ? clientLink(portal, tab, origin) : null;
+  if (!url) return;
+  after(() =>
+    sendEmail(
+      portal.clientEmail,
+      heading,
+      [],
+      null,
+      buildClientUpdateEmail({
+        clientName: portal.clientName,
+        heading,
+        bodyLines: lines,
+        link: { label: action, url },
+      })
+    )
+  );
+}
+
+// ─── Payments ────────────────────────────────────────────────────────────────
+
+/** Finance knows clients by name: that of their collection. */
+export async function findClientPortal(client: string): Promise<Portal | null> {
+  const name = client.trim();
+  if (!name) return null;
+  return prisma.portal.findFirst({
+    where: { collection: { name: { equals: name.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } } },
   });
+}
+
+const paymentsLink = (portal: Portal | null, origin: string, to: string) =>
+  portal?.showPayments ? clientLink(portal, "payments", origin, to) : null;
+
+export async function sendPaymentReminder({
+  to,
+  client,
+  portal,
+  invoices,
+  currency,
+  note,
+  origin,
+}: {
+  to: string;
+  client: string;
+  portal: Portal | null;
+  invoices: ReminderInvoice[];
+  currency: string;
+  note: string;
+  origin: string;
+}): Promise<boolean> {
+  const totalDue = invoices.reduce((sum, i) => sum + i.amount, 0);
+  const url = paymentsLink(portal, origin, to);
+  return sendEmail(
+    to,
+    `Payment reminder: ${formatMoney(totalDue, currency)} due to SevenX Labs`,
+    [],
+    null,
+    buildPaymentReminderEmail({
+      clientName: portal?.clientName || client,
+      invoices,
+      totalDue,
+      currency,
+      portalUrl: url,
+      paymentNote: note,
+    })
+  );
+}
+
+/**
+ * Thanks the client for a payment: an invoice, or a retainer payment, which may
+ * have no invoice. Returns false when nothing was sent. Never throws: the payment
+ * is already saved.
+ */
+export async function sendPaymentReceipt({
+  invoiceId,
+  retainerPaymentId,
+  origin,
+}: {
+  invoiceId?: string;
+  retainerPaymentId?: string;
+  origin: string;
+}): Promise<boolean> {
+  if (!emailEnabled()) return false;
+  try {
+    const paid = retainerPaymentId
+      ? await prisma.retainerPayment
+          .findUnique({
+            where: { id: retainerPaymentId },
+            include: { collection: { select: { name: true } } },
+          })
+          .then(
+            (p) =>
+              p?.status === "paid" && {
+                client: p.collection.name,
+                invoiceNumber: p.referenceNumber,
+                description: p.notes || "Retainer",
+                amount: p.amount,
+                currency: p.currency,
+                paidAt: p.paidDate,
+              }
+          )
+      : await prisma.invoice
+          .findUnique({ where: { id: invoiceId ?? "" } })
+          .then((i) => i?.status === "Paid" && { ...i, currency: "INR" });
+    if (!paid) return false;
+    const portal = await findClientPortal(paid.client);
+    if (!portal?.clientEmail) return false;
+    const { invoiceNumber, description, amount, currency } = paid;
+    return await sendEmail(
+      portal.clientEmail,
+      `Payment received: ${formatMoney(amount, currency)}`,
+      [],
+      null,
+      buildPaymentReceiptEmail({
+        clientName: portal.clientName || paid.client,
+        invoiceNumber,
+        description,
+        amount,
+        currency,
+        paidDate: (paid.paidAt ?? new Date()).toISOString(),
+        portalUrl: paymentsLink(portal, origin, portal.clientEmail),
+      })
+    );
+  } catch (error) {
+    console.error("Payment receipt failed:", error);
+    return false;
+  }
 }

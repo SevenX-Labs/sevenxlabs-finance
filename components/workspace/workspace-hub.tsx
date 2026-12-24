@@ -701,6 +701,7 @@ export function WorkspaceHub({
       paymentMethod?: string;
       referenceNumber?: string;
       notes?: string;
+      sendReceipt?: boolean;
     }
   ): Promise<boolean> => {
     const res = await fetch(`/api/workspace/retainers/${paymentId}`, {
@@ -712,7 +713,9 @@ export function WorkspaceHub({
       onShowToast("Failed to update payment");
       return false;
     }
-    const updated = (await res.json()) as RetainerPayment;
+    const { receiptSent, ...updated } = (await res.json()) as RetainerPayment & {
+      receiptSent?: boolean;
+    };
     setCollections((prev) =>
       prev.map((c) =>
         c.id === collectionId
@@ -725,7 +728,13 @@ export function WorkspaceHub({
           : c
       )
     );
-    onShowToast("Payment updated");
+    onShowToast(
+      receiptSent === undefined
+        ? "Payment updated"
+        : receiptSent
+          ? "Payment updated and receipt sent"
+          : "Payment updated, but the receipt could not be sent"
+    );
     return true;
   };
 
@@ -1254,6 +1263,7 @@ export function WorkspaceHub({
             onUpdateRetainer={handleUpdateRetainer}
             onRecordPayment={handleRecordPayment}
             onUpdatePayment={handleUpdatePayment}
+            onShowToast={onShowToast}
             onDeletePayment={handleDeletePayment}
             onSyncFromInvoices={handleSyncFromInvoices}
             syncingInvoices={syncingInvoices}

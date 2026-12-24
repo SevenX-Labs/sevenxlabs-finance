@@ -108,7 +108,10 @@ Workspace → Portals.
    portals created by that user; without them there is no Pay Now button.
 
 4. **Email (optional)** – set `RESEND_API_KEY` and `RESEND_FROM` (an address on a
-   domain verified with Resend) to email portal links and request updates.
+   domain verified with Resend) to email clients their link, replies, files,
+   deliverables, request updates, payment reminders and receipts. Set
+   `ADMIN_NOTIFY_EMAIL` to be told when a client does something in their portal.
+   Without these nothing is sent, and everything else works.
 
 5. **Browser notifications (optional)** – run `npx web-push generate-vapid-keys`
    and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. The public key
@@ -122,7 +125,7 @@ browser's own speech service, which Brave and Firefox do not offer.
 
 A portal lives at `/portal/<slug>`. The slug can be guessed and grants nothing.
 The admin shares a link with a secret `?key=`; whoever opens it first chooses the
-email and password, and the key stops working. From then on the link asks for the
+email and password, and the key stops working. The admin is told by email. From then on the link asks for the
 password only, or for the email too on a device that has not logged in before.
 
 Passwords are at least 4 digits, 4 letters, or 6 mixed characters, and are stored

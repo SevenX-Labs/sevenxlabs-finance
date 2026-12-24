@@ -1,5 +1,6 @@
 import { cleanText, LIMITS } from "@/lib/portal";
 import { adminRoute, fail, readBody, reply } from "@/lib/portal-auth";
+import { notifyClient } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 /** Opening the thread marks the client's messages as read. */
@@ -23,10 +24,15 @@ export const GET = adminRoute(async (portal) => {
 export const POST = adminRoute(async (portal, request) => {
   const message = cleanText((await readBody(request)).message, LIMITS.message);
   if (!message) return fail(400, "Please write a message.");
-  return reply(
-    await prisma.portalMessage.create({
-      data: { portalId: portal.id, sender: "admin", message },
-    }),
-    201
-  );
+  const created = await prisma.portalMessage.create({
+    data: { portalId: portal.id, sender: "admin", message },
+  });
+  if (portal.allowMessages) {
+    notifyClient(portal, "messages", new URL(request.url).origin, {
+      heading: "New message from SevenX Labs",
+      lines: [message],
+      action: "Read and reply",
+    });
+  }
+  return reply(created, 201);
 });

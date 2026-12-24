@@ -173,7 +173,7 @@ export function ResetLogin({
             </button>
           )}
           <button type="button" onClick={() => setConfirming(true)} className={smallButton}>
-            {portal.hasPassword ? "Reset login" : "Make a new link"}
+            {portal.hasPassword ? "Reset client access" : "Make a new link"}
           </button>
         </>
       )}

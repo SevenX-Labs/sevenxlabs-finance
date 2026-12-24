@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
   FileDown,
+  Mail,
   Plus,
   RefreshCw,
   Settings2,
@@ -17,6 +18,7 @@ import type {
   RetainerPaymentStatus,
   WorkspaceCollection,
 } from "@/types/workspace";
+import { PaymentReminderModal, useClientEmail } from "@/components/portal/payment-reminder";
 import { Card } from "@/components/ui/card";
 import {
   formatINR,
@@ -269,8 +271,10 @@ interface RetainerDetailTabProps {
       paymentMethod?: string;
       referenceNumber?: string;
       notes?: string;
+      sendReceipt?: boolean;
     }
   ) => Promise<boolean>;
+  onShowToast: (message: string) => void;
   onDeletePayment: (collectionId: string, paymentId: string) => Promise<void>;
   onSyncFromInvoices: (collectionId: string) => Promise<void>;
   syncingInvoices: boolean;
@@ -281,6 +285,7 @@ export function RetainerDetailTab({
   onUpdateRetainer,
   onRecordPayment,
   onUpdatePayment,
+  onShowToast,
   onDeletePayment,
   onSyncFromInvoices,
   syncingInvoices,
@@ -290,6 +295,8 @@ export function RetainerDetailTab({
   const [markingPayment, setMarkingPayment] = useState<RetainerPayment | null>(
     null
   );
+
+  const [reminding, setReminding] = useState<RetainerPayment | null>(null);
 
   const payments = collection.retainerPayments ?? [];
   const totalEarned = payments
@@ -441,6 +448,16 @@ export function RetainerDetailTab({
                     </td>
                     <td className="py-3 text-right">
                       <div className="inline-flex items-center gap-1">
+                        {(payment.status === "pending" || payment.status === "overdue") && (
+                          <button
+                            type="button"
+                            onClick={() => setReminding(payment)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11.5px] font-semibold text-zinc-700 hover:bg-zinc-50"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            Remind
+                          </button>
+                        )}
                         {payment.status !== "paid" && (
                           <button
                             type="button"
@@ -511,10 +528,32 @@ export function RetainerDetailTab({
                 paymentMethod: payload.paymentMethod,
                 referenceNumber: payload.referenceNumber,
                 notes: payload.notes,
+                sendReceipt: payload.sendReceipt,
               }
             );
             if (ok) setMarkingPayment(null);
           }}
+        />
+      )}
+
+      {reminding && (
+        <PaymentReminderModal
+          client={collection.name}
+          kind="retainerPaymentIds"
+          items={[
+            {
+              id: reminding.id,
+              label: [
+                reminding.referenceNumber || "Retainer",
+                reminding.notes || formatMonthYear(reminding.dueDate),
+              ].join(" · "),
+              amount: reminding.amount,
+              currency: reminding.currency,
+              dueDate: reminding.dueDate,
+            },
+          ]}
+          onClose={() => setReminding(null)}
+          notify={onShowToast}
         />
       )}
     </Card>
@@ -675,6 +714,7 @@ function RecordPaymentModal({
     referenceNumber: string;
     notes: string;
     syncToInvoice?: boolean;
+    sendReceipt?: boolean;
   }) => Promise<void>;
 }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -701,6 +741,8 @@ function RecordPaymentModal({
   const [selectedInvoiceNum, setSelectedInvoiceNum] = useState("");
   const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
   const [saving, setSaving] = useState(false);
+  const contact = useClientEmail(collection.name);
+  const [sendReceipt, setSendReceipt] = useState(false);
 
   useEffect(() => {
     if (existingPayment) return;
@@ -755,6 +797,7 @@ function RecordPaymentModal({
         referenceNumber: reference.trim(),
         notes: notes.trim(),
         syncToInvoice,
+        sendReceipt: sendReceipt && status === "paid",
       });
     } finally {
       setSaving(false);
@@ -937,6 +980,27 @@ function RecordPaymentModal({
               — updating here also updates Finance → Income automatically.
             </p>
           ) : null}
+
+          {existingPayment && status === "paid" && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-zinc-50 px-3 py-2 text-[12px] font-medium text-zinc-700 has-disabled:cursor-default has-disabled:text-zinc-400">
+              <input
+                type="checkbox"
+                checked={sendReceipt}
+                disabled={!contact?.email || !contact.emailEnabled}
+                onChange={(e) => setSendReceipt(e.target.checked)}
+                className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
+              />
+              <span className="min-w-0 break-words">
+                Email receipt to client
+                {contact &&
+                  (!contact.emailEnabled
+                    ? " (email is not set up)"
+                    : contact.email
+                      ? ` (${contact.email})`
+                      : " (their portal has no email yet)")}
+              </span>
+            </label>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

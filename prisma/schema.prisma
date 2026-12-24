@@ -303,6 +303,8 @@ model Portal {
   accessCodeHash String?   @map("access_code_hash")
   // Null until the client registers with their link
   passwordHash   String?   @map("password_hash")
+  // When the client did so. Stays null if the admin chose the password for them
+  claimedAt      DateTime? @map("claimed_at") @db.Timestamptz(3)
   // Shown instead of the collection's name when set
   clientName     String    @default("") @map("client_name")
   clientEmail    String    @default("") @map("client_email")

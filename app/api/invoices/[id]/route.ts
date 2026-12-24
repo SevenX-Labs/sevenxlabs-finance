@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorize } from "@/lib/auth/guard";
+import { sendPaymentReceipt } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 function formatShortDate(date: Date): string {
@@ -99,7 +100,13 @@ export async function PATCH(
           )
         : 0;
 
+    const receiptSent =
+      body.sendReceipt === true && updated.status === "Paid"
+        ? await sendPaymentReceipt({ invoiceId: id, origin: request.nextUrl.origin })
+        : undefined;
+
     return NextResponse.json({
+      receiptSent,
       id: updated.id,
       invoiceNumber: updated.invoiceNumber,
       date: formatShortDate(updated.issuedAt),

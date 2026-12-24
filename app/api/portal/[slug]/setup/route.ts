@@ -1,5 +1,5 @@
 import { requestMeta } from "@/lib/audit";
-import { cleanPassword, cleanText, isEmail, passwordError } from "@/lib/portal";
+import { cleanPassword, cleanText, isEmail, LIMITS, passwordError } from "@/lib/portal";
 import {
   createToken,
   fail,
@@ -13,6 +13,8 @@ import {
   signIn,
   withinRateLimit,
 } from "@/lib/portal-auth";
+import { getClientName } from "@/lib/portal-data";
+import { notifyAdmin } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 
 /** First visit: whoever has the full link chooses the email and password, once. */
@@ -40,7 +42,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     if (problem) return fail(400, problem);
 
     const changes = {
+      clientName: cleanText(body.name, LIMITS.name) || portal.clientName,
       clientEmail,
+      claimedAt: new Date(),
       passwordHash: await hashPassword(password),
       token: createToken(), // the link cannot be used to register again
     };
@@ -53,6 +57,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       return fail(409, "This portal is already set up. Reload the page to log in.");
     }
     await logPortalActivity(portal.id, "registered");
+    // The name we know them by, not the one they just typed
+    const client = await getClientName(portal);
+    notifyAdmin(
+      `${client} portal claimed by ${clientEmail}`,
+      [
+        ["Client", client],
+        ...(changes.clientName ? [["Name", changes.clientName] as const] : []),
+        ["Email", clientEmail],
+      ],
+      { label: "Open SevenX Workspace", url: `${new URL(request.url).origin}/` },
+      "They chose their password and can now log in."
+    );
     return signIn(
       reply({ ok: true }, 201),
       { ...portal, ...changes },

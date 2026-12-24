@@ -165,7 +165,7 @@ export async function addSharedFile(
   portal: Portal,
   uploadedBy: "client" | "admin",
   body: Record<string, unknown>
-): Promise<{ id: string; fileName: string } | null> {
+): Promise<{ id: string; fileName: string; note: string } | null> {
   const file = await acceptUpload(portal, "files", body.attachment);
   if (!file) return null;
   // The name typed in the form, with the real extension kept on
@@ -187,7 +187,7 @@ export async function addSharedFile(
         note: cleanText(body.note, LIMITS.note),
         purpose: pick(FILE_PURPOSE_IDS, body.purpose) ?? "other",
       },
-      select: { id: true, fileName: true },
+      select: { id: true, fileName: true, note: true },
     });
   } catch (error) {
     if (isUniqueViolation(error)) return null; // the same upload, sent twice

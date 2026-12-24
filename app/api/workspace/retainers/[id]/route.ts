@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorize } from "@/lib/auth/guard";
+import { sendPaymentReceipt } from "@/lib/portal-notify";
 import { prisma } from "@/lib/prisma";
 import { mirrorPaymentToInvoice } from "@/lib/retainer-sync";
 
@@ -63,7 +64,13 @@ export async function PATCH(
 
     await mirrorPaymentToInvoice(prisma, updated);
 
+    const receiptSent =
+      body.sendReceipt === true && updated.status === "paid"
+        ? await sendPaymentReceipt({ retainerPaymentId: id, origin: request.nextUrl.origin })
+        : undefined;
+
     return NextResponse.json({
+      receiptSent,
       id: updated.id,
       collectionId: updated.collectionId,
       amount: updated.amount,
